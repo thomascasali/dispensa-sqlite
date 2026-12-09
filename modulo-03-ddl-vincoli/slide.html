@@ -10,9 +10,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
 <script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
 <link rel="stylesheet" href="../assets/style.css">
-<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js" integrity="sha384-x/ilTFv/u/eu6YSmkFDZl5V5Mm/pkxxcVv2cVJOrr1J0rvILhMvRBCy6yA75wYBj" crossorigin="anonymous"></script>
 <script src="../assets/link.js"></script>
 <script src="../assets/deck.js"></script>
 <script src="../assets/db/suonami.js"></script>
@@ -109,7 +109,7 @@ VALUES ('Fantasma', 2026, 999);`} />
         <p className="small muted">Ogni valore di <span className="mono">album.id_artista</span> deve comparire in <span className="mono">artista.id_artista</span>. È l'integrità referenziale, già vista nella dispensa DBMS.</p>
       </div>
     ),
-    note: ['REFERENCES dichiara la chiave esterna: la colonna può contenere solo valori che esistono nella chiave primaria della tabella riferita. Si può scrivere sulla colonna o, in fondo, con FOREIGN KEY (colonna) REFERENCES tabella(colonna).',
+    note: ['REFERENCES dichiara la chiave esterna: la colonna può contenere solo valori che esistono nella chiave primaria della tabella riferita. Si può scrivere sulla colonna o, in fondo, con FOREIGN KEY (colonna) REFERENCES tabella(colonna): in SQLite vanno bene entrambe, in MySQL solo la seconda.',
            'L\'artista 999 non esiste, l\'inserimento viene rifiutato. L\'errore è sempre lo stesso messaggio generico, perché SQLite non dice quale chiave esterna è violata.'] },
 
   { sezione: 'FOREIGN KEY', titolo: 'PRAGMA foreign_keys',
@@ -148,7 +148,7 @@ CREATE TABLE album (
   FOREIGN KEY (id_artista)
     REFERENCES artista(id_artista)
 ) ENGINE = InnoDB;`}
-        note="InnoDB è il motore predefinito di MySQL e controlla le chiavi esterne. In MySQL la chiave esterna si scrive in fondo, con FOREIGN KEY: la forma abbreviata sulla colonna viene accettata ma ignorata." />
+        note="InnoDB è il motore predefinito di MySQL e controlla le chiavi esterne. In MySQL la chiave esterna si scrive in fondo, con FOREIGN KEY: la forma abbreviata scritta sulla colonna viene letta senza errori ma non crea nessun vincolo (lo dice il manuale di MySQL 8.4)." />
     ),
     note: ['In MySQL le chiavi esterne sono sempre attive con InnoDB. Il dettaglio importante è la sintassi: la forma breve REFERENCES scritta sulla colonna viene letta e scartata, quindi in MySQL si scrive sempre FOREIGN KEY in fondo.',
            'Per questo il file suonami-mysql.sql è scritto con FOREIGN KEY e quello per SQLite con REFERENCES sulla colonna.'] },
@@ -329,7 +329,7 @@ INSERT INTO playlist (nome, data_creazione, id_utente) VALUES ('', '2026-11-02',
 ALTER TABLE utente
   RENAME COLUMN citta TO comune;`}
         mysql={`ALTER TABLE utente
-  MODIFY piano VARCHAR(10) NOT NULL;
+  MODIFY piano VARCHAR(10) NOT NULL DEFAULT 'free';
 
 ALTER TABLE album
   DROP FOREIGN KEY album_ibfk_1;
@@ -337,9 +337,10 @@ ALTER TABLE album
 ALTER TABLE playlist
   ADD CONSTRAINT chk_nome
   CHECK (CHAR_LENGTH(nome) > 0);`}
-        note="MySQL modifica tipi e vincoli direttamente con MODIFY, ADD CONSTRAINT e DROP. Le chiavi esterne senza nome hanno un nome generato, che si legge con SHOW CREATE TABLE." />
+        note="MySQL modifica tipi e vincoli direttamente con MODIFY, ADD CONSTRAINT e DROP. MODIFY riscrive tutta la definizione: DEFAULT e NOT NULL non ripetuti si perdono. Le chiavi esterne senza nome hanno un nome generato (qui album_ibfk_1), che si legge con SHOW CREATE TABLE." />
     ),
     note: ['È qui che MySQL è molto più comodo: cambiare il tipo di una colonna è un solo comando. Il costo è che sui dati grandi la modifica può richiedere tempo.',
+           'Attenzione a MODIFY: la nuova definizione sostituisce quella vecchia, quindi tutto ciò che si vuole conservare (NOT NULL, DEFAULT, COMMENT) va riscritto. Se si dimentica il DEFAULT, scompare senza avvisi.',
            'Per togliere una chiave esterna in MySQL serve il suo nome: se non lo si è dato, lo si ricava con SHOW CREATE TABLE.'] },
 
   { sezione: 'DROP', titolo: 'DROP e ordine di creazione',

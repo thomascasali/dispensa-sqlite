@@ -26,6 +26,7 @@
   /* ----------------------------------------------------------------- motore */
 
   var SQLJS_VERSIONE = '1.17.0'; // fissa: mai "latest". Verificata su jsDelivr il 9/12/2026 (SQLite 3.54).
+  var SQLJS_SRI = 'sha384-o9sSRwR4Uvda2Zu4YdRBgsSybZmTPOsq8vagmU5DPs+UOjuqhOnaUwUfH0sTimHM';
   var SQLJS_BASE = 'https://cdn.jsdelivr.net/npm/sql.js@' + SQLJS_VERSIONE + '/dist/';
   var promessaMotore = null;
 
@@ -41,6 +42,8 @@
       if (typeof document === 'undefined') return ko(new Error('sql.js non disponibile'));
       var s = document.createElement('script');
       s.src = SQLJS_BASE + 'sql-wasm.js';
+      s.integrity = SQLJS_SRI; // hash di sql-wasm.js 1.17.0 calcolato sul file di jsDelivr; da rifare se cambia SQLJS_VERSIONE
+      s.crossOrigin = 'anonymous';
       s.onload = avvia;
       s.onerror = function () { ko(new Error('Impossibile scaricare il motore SQL (sql.js) da jsDelivr.')); };
       document.head.appendChild(s);

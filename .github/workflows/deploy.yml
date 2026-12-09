@@ -1,6 +1,6 @@
-# Pubblica la cartella così com'è su GitHub Pages (nessuna build).
+# Pubblica su GitHub Pages solo ciò che serve al sito, copiato in _site (nessuna build).
 # Pages è già attivo con "GitHub Actions" come sorgente (build_type: workflow).
-# .gitignore esclude docente/, node_modules/ e tests/screenshots/: non entrano nell'artefatto.
+# Restano fuori: CLAUDE.md, tests/, scripts/, docs/, docente/, package*.json, node_modules/ e i file di git.
 name: Deploy to GitHub Pages
 on:
   push:
@@ -25,8 +25,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Prepara la cartella _site
+        run: |
+          mkdir _site
+          rsync -a ./ _site/ \
+            --exclude='/_site' \
+            --exclude='/.git' --exclude='/.github' --exclude='/.gitignore' --exclude='/.claude' \
+            --exclude='/CLAUDE.md' \
+            --exclude='/tests' --exclude='/scripts' --exclude='/docs' --exclude='/docente' \
+            --exclude='/package.json' --exclude='/package-lock.json' --exclude='/node_modules'
+          test -f _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

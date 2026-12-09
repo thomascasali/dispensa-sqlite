@@ -10,9 +10,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
 <script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
 <link rel="stylesheet" href="../assets/style.css">
-<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js" integrity="sha384-x/ilTFv/u/eu6YSmkFDZl5V5Mm/pkxxcVv2cVJOrr1J0rvILhMvRBCy6yA75wYBj" crossorigin="anonymous"></script>
 <script src="../assets/link.js"></script>
 <script src="../assets/deck.js"></script>
 <script src="../assets/db/suonami.js"></script>
@@ -118,7 +118,7 @@ WHERE EXISTS (SELECT 1
         <p className="small muted">Alla subquery non interessano le colonne, solo se restituisce righe: per questo si scrive <code>SELECT 1</code>.</p>
       </div>
     ),
-    note: ['EXISTS è vero se la subquery restituisce almeno una riga, falso altrimenti. Si ottengono i cinque generi radice: Pop, Rock, Hip hop, Elettronica e Punk rock.',
+    note: ['EXISTS è vero se la subquery restituisce almeno una riga, falso altrimenti. Si ottengono i cinque generi con almeno un sottogenere: Pop, Rock, Hip hop, Elettronica e Punk rock (Punk rock non è una radice: è sottogenere di Rock).',
            'Qui la subquery usa g.nome, cioè una colonna della query esterna. È la prima subquery correlata del modulo.'] },
 
   { sezione: 'Subquery', titolo: 'NOT EXISTS: i brani mai ascoltati',
@@ -183,6 +183,30 @@ WHERE (id_album, numero) IN (SELECT id_album, numero
     ),
     note: ['Il confronto tra coppie funziona in SQLite e in MySQL. Evita la doppia condizione nell\'EXISTS quando basta sapere se la coppia compare nell\'elenco.',
            'Sono 16 i brani che hanno ricevuto almeno un mi piace.'] },
+
+  { sezione: 'Subquery', titolo: 'ANY e ALL: confrontare con tutto un elenco',
+    contenuto: () => (
+      <div className="stack">
+        <Table head={['Forma', 'Significato', 'Equivalente eseguibile']} rows={[
+          [<code>x &gt; ALL (...)</code>, 'più grande di ogni valore', <code>x &gt; (SELECT MAX(...))</code>],
+          [<code>x &gt; ANY (...)</code>, 'più grande di almeno un valore', <code>x &gt; (SELECT MIN(...))</code>],
+        ]} />
+        <MySQLDiff
+          sqlite={`-- ANY e ALL non esistono in SQLite:\n-- si usa il massimo (o il minimo)\nWHERE durata_sec >\n  (SELECT MAX(durata_sec) ...)`}
+          mysql={`WHERE durata_sec >\n  ALL (SELECT durata_sec ...)`}
+          note="MySQL accetta ANY, SOME e ALL. Con ALL su un elenco vuoto il confronto è vero per ogni riga, mentre MAX su un elenco vuoto dà NULL e non restituisce nulla." />
+        <SqlRunner id="s09-allany" db="suonami" title="più lunghi di tutti i brani Rock (equivalente di > ALL)"
+          sql={`SELECT titolo, durata_sec
+FROM brano
+WHERE durata_sec > (SELECT MAX(durata_sec)
+                    FROM brano
+                    WHERE genere = 'Rock')
+ORDER BY durata_sec DESC;`} />
+      </div>
+    ),
+    note: ['ANY e ALL confrontano un valore con tutto l\'elenco prodotto da una subquery. Sono previsti dallo standard e da MySQL, ma SQLite non li supporta: l\'esecutore delle slide darebbe errore. Per questo la forma MySQL è solo in un riquadro e quella eseguibile usa MAX o MIN.',
+           'I brani Rock sono due, di 238 e 259 secondi. Quelli più lunghi di tutti i Rock sono quattro: Blue Rimini, Gatto nero, Faro spento e Delta.',
+           'Nelle tracce d\'esame si può scrivere con ANY e ALL oppure con MAX e MIN, purché si dichiari la scelta: i due modi danno lo stesso risultato, salvo il caso dell\'elenco vuoto. Gli altri due casi: x = ANY (...) equivale a x IN (...), x <> ALL (...) equivale a x NOT IN (...). Anche EXISTS e NOT EXISTS esprimono gli stessi confronti.'] },
 
   { sezione: 'Divisione', titolo: '«Per tutti»: la divisione',
     contenuto: () => (
@@ -387,6 +411,21 @@ WHERE id_utente IN (SELECT id_utente FROM playlist
            'Il 6 combina EXCEPT e IN. Su MySQL anteriore alla 8.0.31 si risolverebbe con due condizioni, una IN e una NOT EXISTS.'] },
 
 
+  { sezione: 'Esercizi', titolo: 'Esercizio 7',
+    contenuto: () => (
+      <SqlExercise n={7} id="s09-es7" db="suonami"
+        text="Titolo e durata dei brani più lunghi di almeno uno dei brani del genere Rock (in MySQL: durata_sec > ANY). Ordina per durata decrescente e, a parità, per titolo."
+        hints={['«Più lungo di almeno uno» vuol dire più lungo del più corto.', 'La subquery scalare calcola il MIN della durata dei brani Rock.']}
+        solution={`SELECT titolo, durata_sec
+FROM brano
+WHERE durata_sec > (SELECT MIN(durata_sec)
+                    FROM brano
+                    WHERE genere = 'Rock')
+ORDER BY durata_sec DESC, titolo;`} />
+    ),
+    note: ['Il 7 è il gemello di ANY della slide: ANY diventa MIN, ALL diventa MAX. Sono 8 i brani che superano i 238 secondi del Rock più corto.',
+           'Chi scrive > ALL o > ANY in SQLite riceve un errore di sintassi: serve la forma con MIN o MAX.'] },
+
   { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
     contenuto: () => (
       <div className="stack-lg">
@@ -395,6 +434,7 @@ WHERE id_utente IN (SELECT id_utente FROM playlist
           <li>Per «mai» e «non ha» si usa NOT EXISTS; NOT IN si rompe se l'elenco contiene NULL.</li>
           <li>«Per tutti» si scrive con il doppio NOT EXISTS oppure confrontando i conteggi.</li>
           <li>UNION, INTERSECT ed EXCEPT combinano i risultati di due query con le stesse colonne.</li>
+          <li>ANY e ALL sono di MySQL: in SQLite si scrivono con MIN e MAX.</li>
         </ul>
         <Grid cols={3} stretch>
           <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz del modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=9" stesso label="Vai al quiz" icon="✅" /></Card>

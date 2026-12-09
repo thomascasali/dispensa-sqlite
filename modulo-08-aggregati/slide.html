@@ -10,9 +10,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
 <script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
 <link rel="stylesheet" href="../assets/style.css">
-<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js" integrity="sha384-x/ilTFv/u/eu6YSmkFDZl5V5Mm/pkxxcVv2cVJOrr1J0rvILhMvRBCy6yA75wYBj" crossorigin="anonymous"></script>
 <script src="../assets/link.js"></script>
 <script src="../assets/deck.js"></script>
 <script src="../assets/db/suonami.js"></script>
@@ -170,6 +170,7 @@ GROUP BY genere;`} />
           sqlite={`-- Esegue: titolo è quello di una riga\n-- qualsiasi del gruppo, scelta dal motore`}
           mysql={`-- Errore 1055 (ONLY_FULL_GROUP_BY)\n-- Si scrive GROUP BY genere, titolo\n-- oppure si aggrega: MIN(titolo)`}
           note="SQLite accetta la query e sceglie una riga a caso per ogni gruppo. MySQL, con ONLY_FULL_GROUP_BY attivo di default, la rifiuta." />
+        <Box type="info" title="Un'eccezione che si incontra nel codice altrui">Se il GROUP BY contiene la chiave primaria di una tabella, le altre colonne di quella tabella dipendono funzionalmente da essa. Lo standard SQL e MySQL con ONLY_FULL_GROUP_BY lo ammettono (<code>GROUP BY u.id_utente</code> con <code>u.username</code> nel SELECT); SQLite tollera anche di più. Nel corso e all'esame si elencano sempre tutte le colonne non aggregate: vale ovunque.</Box>
       </div>
     ),
     note: ['La query gira, ma il titolo mostrato non ha significato: è uno qualsiasi dei brani del genere. È un errore silenzioso, il peggiore.',
@@ -184,12 +185,12 @@ FROM ascolta a
 JOIN brano b   ON b.id_album = a.id_album AND b.numero = a.numero
 JOIN album al  ON al.id_album = b.id_album
 JOIN artista ar ON ar.id_artista = al.id_artista
-GROUP BY a.id_album, a.numero
+GROUP BY a.id_album, a.numero, b.titolo, ar.nome_arte
 ORDER BY ascolti DESC
 LIMIT 5;`} />
     ),
     note: ['Una classifica è sempre la stessa ricetta: join per portare dentro i nomi, GROUP BY per sommare, ORDER BY DESC, LIMIT.',
-           'Il brano ha una chiave composta (id_album, numero), quindi il join con ascolta ha due condizioni. Il GROUP BY usa le stesse due colonne.',
+           'Il brano ha una chiave composta (id_album, numero), quindi il join con ascolta ha due condizioni. Il GROUP BY ha la chiave (id_album, numero) e anche le colonne che il SELECT mostra, titolo e nome d\'arte.',
            'In testa c\'è Settima vita con 179 ascolti, tanti per colpa di prof_rossi che da solo ne ha 120.'] },
 
   { sezione: 'NULL', titolo: 'COUNT(*) e COUNT(colonna)',
@@ -201,7 +202,7 @@ LIMIT 5;`} />
        COUNT(p.id_playlist) AS playlist
 FROM utente u
 LEFT JOIN playlist p ON p.id_utente = u.id_utente
-GROUP BY u.id_utente
+GROUP BY u.id_utente, u.username
 ORDER BY playlist, u.username;`} />
         <Box type="warn" title="Attenzione">Per chi non ha playlist, il LEFT JOIN genera comunque una riga con NULL. COUNT(*) la conta, COUNT(colonna) no.</Box>
       </div>
@@ -279,7 +280,7 @@ HAVING COUNT(*) > 2;`} />
         solution={`SELECT b.titolo, SUM(a.n_ascolti) AS ascolti
 FROM ascolta a
 JOIN brano b ON b.id_album = a.id_album AND b.numero = a.numero
-GROUP BY a.id_album, a.numero
+GROUP BY a.id_album, a.numero, b.titolo
 ORDER BY ascolti DESC
 LIMIT 3;`} />
     ),
@@ -295,7 +296,7 @@ LIMIT 3;`} />
         solution={`SELECT u.username, COUNT(p.id_playlist) AS playlist
 FROM utente u
 LEFT JOIN playlist p ON p.id_utente = u.id_utente
-GROUP BY u.id_utente
+GROUP BY u.id_utente, u.username
 HAVING COUNT(p.id_playlist) = 0;`} />
     ),
     note: ['Il 5 è il caso del COUNT con il LEFT JOIN visto nella slide sui NULL. Il risultato sono 14 utenti.',

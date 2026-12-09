@@ -10,9 +10,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
 <script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
 <link rel="stylesheet" href="../assets/style.css">
-<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js" integrity="sha384-x/ilTFv/u/eu6YSmkFDZl5V5Mm/pkxxcVv2cVJOrr1J0rvILhMvRBCy6yA75wYBj" crossorigin="anonymous"></script>
 <script src="../assets/link.js"></script>
 <script src="../assets/deck.js"></script>
 <script src="../assets/db/suonami.js"></script>
@@ -60,7 +60,7 @@ const ESEMPI = {
   suonami: [
     ['Brani più lunghi', 'SELECT titolo, durata_sec FROM brano ORDER BY durata_sec DESC LIMIT 5;'],
     ['Album con artista', 'SELECT al.titolo, ar.nome_arte, al.anno\nFROM album al JOIN artista ar ON ar.id_artista = al.id_artista\nORDER BY al.anno;'],
-    ['Ascolti per utente', 'SELECT u.username, SUM(a.n_ascolti) AS ascolti\nFROM utente u JOIN ascolta a ON a.id_utente = u.id_utente\nGROUP BY u.id_utente ORDER BY ascolti DESC;'],
+    ['Ascolti per utente', 'SELECT u.username, SUM(a.n_ascolti) AS ascolti\nFROM utente u JOIN ascolta a ON a.id_utente = u.id_utente\nGROUP BY u.id_utente, u.username ORDER BY ascolti DESC;'],
   ],
   biblioteca: [
     ['Prestiti ancora aperti', 'SELECT l.titolo, p.data_inizio\nFROM prestito p JOIN libro l ON l.isbn = p.isbn\nWHERE p.data_restituzione IS NULL;'],
@@ -74,7 +74,7 @@ const ESEMPI = {
   ],
   carpooling: [
     ['Viaggi per tratta', 'SELECT citta_partenza, citta_arrivo, COUNT(*) AS viaggi\nFROM viaggio GROUP BY citta_partenza, citta_arrivo ORDER BY viaggi DESC;'],
-    ['Voti medi degli autisti', "SELECT u.cognome, ROUND(AVG(f.voto), 2) AS media\nFROM feedback f JOIN prenotazione p ON p.codice = f.codice_prenotazione\nJOIN viaggio v ON v.id_viaggio = p.id_viaggio\nJOIN automobile a ON a.targa = v.targa JOIN utente u ON u.id_utente = a.id_autista\nWHERE f.destinatario = 'autista' GROUP BY u.id_utente ORDER BY media DESC;"],
+    ['Voti medi degli autisti', "SELECT u.cognome, ROUND(AVG(f.voto), 2) AS media\nFROM feedback f JOIN prenotazione p ON p.codice = f.codice_prenotazione\nJOIN viaggio v ON v.id_viaggio = p.id_viaggio\nJOIN automobile a ON a.targa = v.targa JOIN utente u ON u.id_utente = a.id_autista\nWHERE f.destinatario = 'autista' GROUP BY u.id_utente, u.cognome ORDER BY media DESC;"],
     ['Prenotazioni accettate', "SELECT id_viaggio, COUNT(*) AS prenotazioni\nFROM prenotazione WHERE stato = 'accettata' GROUP BY id_viaggio;"],
   ],
   vuoto: [

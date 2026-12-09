@@ -10,9 +10,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
 <script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
 <link rel="stylesheet" href="../assets/style.css">
-<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js" integrity="sha384-x/ilTFv/u/eu6YSmkFDZl5V5Mm/pkxxcVv2cVJOrr1J0rvILhMvRBCy6yA75wYBj" crossorigin="anonymous"></script>
 <script src="../assets/link.js"></script>
 <script src="../assets/deck.js"></script>
 <script src="../assets/db/suonami.js"></script>
@@ -127,7 +127,7 @@ ORDER BY al.tipo;`,
   { n: 15, livello: 2, argomento: 'aggregati', db: 'suonami',
     solution: `SELECT al.titolo, COUNT(*) AS brani
 FROM album al JOIN brano b ON b.id_album = al.id_album
-GROUP BY al.id_album
+GROUP BY al.id_album, al.titolo
 HAVING COUNT(*) >= 3
 ORDER BY brani DESC, al.titolo;`,
     text: "Elenca gli album con almeno 3 brani: titolo e numero di brani (colonne titolo, brani), dal più ricco; a parità per titolo.",
@@ -141,7 +141,7 @@ ORDER BY brani DESC, al.titolo;`,
 FROM ascolta a
 JOIN album al ON al.id_album = a.id_album
 JOIN artista ar ON ar.id_artista = al.id_artista
-GROUP BY ar.id_artista
+GROUP BY ar.id_artista, ar.nome_arte
 ORDER BY ascolti DESC
 LIMIT 3;`,
     text: "Calcola gli ascolti totali per artista e mostra i primi tre (colonne nome_arte, ascolti).",
@@ -149,7 +149,7 @@ LIMIT 3;`,
   { n: 18, livello: 2, argomento: 'aggregati', db: 'suonami',
     solution: `SELECT u.username, COUNT(*) AS seguiti
 FROM segue s JOIN utente u ON u.id_utente = s.id_seguace
-GROUP BY u.id_utente
+GROUP BY u.id_utente, u.username
 HAVING COUNT(*) > 2
 ORDER BY seguiti DESC, u.username;`,
     text: "Quanti utenti segue ciascun utente che segue qualcuno? (colonne username, seguiti). Mostra solo chi ne segue più di 2, dal maggiore.",
@@ -187,7 +187,7 @@ ORDER BY nome_arte;`,
   { n: 23, livello: 3, argomento: 'subquery', db: 'suonami',
     solution: `SELECT u.username, COUNT(*) AS brani
 FROM ascolta a JOIN utente u ON u.id_utente = a.id_utente
-GROUP BY u.id_utente
+GROUP BY u.id_utente, u.username
 HAVING COUNT(*) > (SELECT AVG(n) FROM (SELECT COUNT(*) AS n FROM ascolta GROUP BY id_utente))
 ORDER BY brani DESC, u.username;`,
     text: "Elenca username e numero di brani diversi ascoltati (colonne username, brani) per gli utenti che ne hanno ascoltati più della media per utente (calcolata su chi ha almeno un ascolto), dal maggiore.",
@@ -210,12 +210,12 @@ SELECT nome, livello FROM sotto ORDER BY livello, nome;`,
   { n: 26, livello: 3, argomento: 'viste', db: 'suonami',
     solution: `SELECT titolo_album, brano, durata_sec FROM (
   SELECT al.titolo AS titolo_album, b.titolo AS brano, b.durata_sec,
-         ROW_NUMBER() OVER (PARTITION BY b.id_album ORDER BY b.durata_sec DESC, b.numero) AS rn
+         RANK() OVER (PARTITION BY b.id_album ORDER BY b.durata_sec DESC) AS pos
   FROM brano b JOIN album al ON al.id_album = b.id_album
-) WHERE rn = 1
-ORDER BY titolo_album;`,
-    text: "Per ogni album mostra il brano più lungo (colonne titolo_album, brano, durata_sec), in ordine di titolo dell'album. Usa una window function.",
-    hints: ["ROW_NUMBER() OVER (PARTITION BY id_album ORDER BY durata_sec DESC) e filtro sul numero 1 in una query esterna."] },
+) WHERE pos = 1
+ORDER BY titolo_album, brano;`,
+    text: "Per ogni album mostra il brano più lungo (colonne titolo_album, brano, durata_sec), in ordine di titolo dell'album e poi di brano. Se due brani dello stesso album hanno la stessa durata massima, mostrali entrambi. Usa una window function.",
+    hints: ["RANK() assegna la stessa posizione ai pari merito, ROW_NUMBER() no.", "RANK() OVER (PARTITION BY id_album ORDER BY durata_sec DESC) e filtro sulla posizione 1 in una query esterna."] },
   { n: 27, livello: 3, argomento: 'dml', db: 'suonami',
     solution: `INSERT INTO utente (username, email, data_nascita, data_iscrizione, piano)
 VALUES ('nuovo_utente', 'nuovo@example.org', '2008-01-15', '2026-12-01', 'free');
@@ -278,7 +278,7 @@ SELECT name FROM sqlite_master WHERE type = 'trigger';`,
 FROM utente u
 LEFT JOIN playlist p ON p.id_utente = u.id_utente
 LEFT JOIN contiene c ON c.id_playlist = p.id_playlist
-GROUP BY u.id_utente
+GROUP BY u.id_utente, u.username
 ORDER BY brani DESC, u.username;`,
     text: "Per ogni utente mostra username, numero di playlist create e numero totale di brani in quelle playlist (colonne username, playlist, brani). Includi anche chi non ne ha create. Ordina per brani decrescenti e poi username.",
     hints: ["Due LEFT JOIN di fila; COUNT(DISTINCT ...) conta una sola volta ogni playlist."] },
@@ -289,7 +289,7 @@ ORDER BY brani DESC, u.username;`,
 FROM artista ar
 LEFT JOIN solista s ON s.id_artista = ar.id_artista
 LEFT JOIN album al ON al.id_artista = ar.id_artista
-GROUP BY ar.id_artista
+GROUP BY ar.id_artista, ar.nome_arte, s.id_artista
 ORDER BY ar.nome_arte;`,
     text: "Per ogni artista mostra il tipo (colonna tipo: 'solista' o 'gruppo') e il numero di album (colonne nome_arte, tipo, album), in ordine di nome. Includi chi non ha album.",
     hints: ["Il tipo si deduce dalla presenza della riga in solista (LEFT JOIN)."] },
@@ -326,7 +326,7 @@ ORDER BY l.titolo;`,
   { n: 42, livello: 2, argomento: 'aggregati', db: 'biblioteca',
     solution: `SELECT l.titolo, COUNT(*) AS copie
 FROM libro l JOIN copia c ON c.isbn = l.isbn
-GROUP BY l.isbn
+GROUP BY l.isbn, l.titolo
 ORDER BY copie DESC, l.titolo;`,
     text: "Conta le copie di ogni libro (colonne titolo, copie), dal libro con più copie; a parità per titolo.",
     hints: ["GROUP BY isbn sulla tabella copia."] },
@@ -355,7 +355,7 @@ SELECT id_prestito, data_restituzione FROM prestito WHERE id_prestito = 29;`,
 FROM prestito p
 JOIN persona pe ON pe.id_persona = p.id_persona
 JOIN docente d ON d.id_persona = pe.id_persona
-GROUP BY pe.id_persona
+GROUP BY pe.id_persona, pe.cognome, d.materia
 ORDER BY prestiti DESC, pe.cognome;`,
     text: "Elenca i docenti che hanno preso libri in prestito: cognome, materia e numero di prestiti (colonne cognome, materia, prestiti), dal più attivo.",
     hints: ["Il join con docente scarta chi non è docente."] },
@@ -364,7 +364,7 @@ ORDER BY prestiti DESC, pe.cognome;`,
 FROM prestito p
 JOIN scritto_da sd ON sd.isbn = p.isbn
 JOIN autore a ON a.id_autore = sd.id_autore
-GROUP BY a.id_autore
+GROUP BY a.id_autore, a.cognome, a.nome
 HAVING COUNT(*) = (
   SELECT MAX(n) FROM (
     SELECT COUNT(*) AS n
@@ -403,7 +403,7 @@ ORDER BY s.nome;`,
   { n: 53, livello: 2, argomento: 'aggregati', db: 'torneo',
     solution: `SELECT p.cognome, COUNT(*) AS partite
 FROM partita pa JOIN persona p ON p.id_persona = pa.id_arbitro
-GROUP BY pa.id_arbitro
+GROUP BY pa.id_arbitro, p.cognome
 ORDER BY partite DESC;`,
     text: "Conta le partite arbitrate da ciascun arbitro (colonne cognome, partite), dal più impegnato.",
     hints: ["GROUP BY sull'arbitro della partita."] },
@@ -534,7 +534,7 @@ ORDER BY f.voto, p.id_viaggio, f.destinatario;`,
     solution: `SELECT u.cognome, u.nome, COUNT(*) AS prenotazioni
 FROM prenotazione p JOIN utente u ON u.id_utente = p.id_passeggero
 WHERE p.stato = 'accettata'
-GROUP BY u.id_utente
+GROUP BY u.id_utente, u.cognome, u.nome
 HAVING COUNT(*) >= 2
 ORDER BY prenotazioni DESC, u.cognome;`,
     text: "Elenca i passeggeri con almeno 2 prenotazioni accettate: cognome, nome e numero (colonne cognome, nome, prenotazioni), dal maggiore.",

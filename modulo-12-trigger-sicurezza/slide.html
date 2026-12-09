@@ -10,9 +10,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
 <script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
 <link rel="stylesheet" href="../assets/style.css">
-<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js" integrity="sha384-x/ilTFv/u/eu6YSmkFDZl5V5Mm/pkxxcVv2cVJOrr1J0rvILhMvRBCy6yA75wYBj" crossorigin="anonymous"></script>
 <script src="../assets/link.js"></script>
 <script src="../assets/deck.js"></script>
 <script src="../assets/db/suonami.js"></script>
@@ -278,7 +278,10 @@ CREATE USER 'redazione'@'192.0.2.10' IDENTIFIED BY '...';
 -- un ruolo raggruppa i permessi
 CREATE ROLE 'analista';
 GRANT SELECT ON suonami.classifica_brani TO 'analista';
-GRANT 'analista' TO 'redazione'@'192.0.2.10';`}
+GRANT 'analista' TO 'redazione'@'192.0.2.10';
+
+-- senza questo il ruolo resta inattivo al collegamento
+SET DEFAULT ROLE 'analista' TO 'redazione'@'192.0.2.10';`}
           note="L'indirizzo 192.0.2.10 appartiene a un blocco riservato alla documentazione. Nei compiti scrivi quello della traccia." />
         <Grid cols={2}>
           <Box type="info" title="Vista come filtro">Con GRANT sulla vista utente_pubblico (modulo S11) chi la usa non vede mai email e data di nascita.</Box>
@@ -287,12 +290,13 @@ GRANT 'analista' TO 'redazione'@'192.0.2.10';`}
       </div>
     ),
     note: ['L\'utente MySQL è identificato da nome e host. Un utente con host 192.0.2.10 non può collegarsi da altri indirizzi: è la risposta tipica alla richiesta di permessi "da un solo indirizzo IP".',
-           'I ruoli (da MySQL 8) evitano di ripetere GRANT per ogni utente: si concedono al ruolo e il ruolo si assegna alle persone.'] },
+           'I ruoli (da MySQL 8) evitano di ripetere GRANT per ogni utente: si concedono al ruolo e il ruolo si assegna alle persone.',
+           'Un ruolo assegnato con GRANT non è attivo da solo: l\'utente lo attiva con SET ROLE oppure lo si rende predefinito con SET DEFAULT ROLE, come nell\'esempio.'] },
 
   { sezione: 'Sicurezza', titolo: 'SQL injection: la query costruita a mano',
     contenuto: () => <DimostrazioneInjection />,
     note: ['Scenario: la pagina profilo mostra le playlist pubbliche di un utente. Il server prende l\'username digitato e lo incolla nel testo della query. Database in sola lettura, in memoria.',
-           'Prova guidata: 1) input normale, due playlist. 2) un apostrofo che fa parte del nome: la query si rompe, quindi anche gli utenti onesti vengono colpiti. 3) l\'input costruito ad arte chiude l\'apice, rende vera la condizione e commenta il resto: compaiono anche le playlist private.',
+           'Prova guidata: 1) input normale, una playlist. 2) un apostrofo che fa parte del nome: la query si rompe, quindi anche gli utenti onesti vengono colpiti. 3) l\'input costruito ad arte chiude l\'apice, rende vera la condizione e commenta il resto: compaiono anche le playlist private.',
            'Poi si passa a "Query con parametro": lo stesso input è trattato come dato, mai come codice. Nessuna playlist, nessun errore.',
            'L\'esempio è difensivo: serve a riconoscere il difetto nel codice che si scrive. Il rimedio è nella slide successiva.'] },
 
@@ -328,9 +332,9 @@ $st->execute([':utente' => $_GET['utente']]);`} />
           mysql={`mysqldump -u root -p suonami > backup.sql\nmysql -u root -p suonami < backup.sql`}
           note="Il dump è un file di testo con i comandi per ricostruire il database. In SQLite basta anche copiare il file, a database fermo." />
         <MySQLDiff
-          sqlite={`.mode csv\n.import utenti.csv utente`}
+          sqlite={`.mode csv\n.import --skip 1 utenti.csv utente`}
           mysql={`LOAD DATA LOCAL INFILE 'utenti.csv'\nINTO TABLE utente\nFIELDS TERMINATED BY ',' IGNORE 1 LINES;`}
-          note="Importare un CSV: i comandi con il punto sono del programma sqlite3, non SQL. phpMyAdmin ha una voce Importa." />
+          note="Importare un CSV con la riga di intestazione: --skip 1 (da SQLite 3.32) la salta, altrimenti verrebbe importata come dato. I comandi con il punto sono del programma sqlite3, non SQL. phpMyAdmin ha una voce Importa." />
         <Box type="warn" title="Prova il ripristino">Un backup mai ripristinato è solo una speranza: ogni tanto va riaperto davvero.</Box>
       </div>
     ),

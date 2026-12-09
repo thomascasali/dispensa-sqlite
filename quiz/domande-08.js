@@ -40,7 +40,7 @@ QUIZ.registra(8, [
   { question: "Ogni colonna del SELECT che non è dentro un aggregato deve comparire nel GROUP BY.",
     options: ["Vero", "Falso"],
     correct: 0,
-    explanation: "È la regola da seguire sempre, anche dove SQLite non la fa rispettare." },
+    explanation: "È la regola da seguire sempre, anche dove SQLite non la fa rispettare. Lo standard ammette un'eccezione (colonne che dipendono dalla chiave primaria messa nel GROUP BY), ma nel corso non la si usa." },
   { question: "COUNT(colonna) conta anche le righe in cui la colonna è NULL.",
     options: ["Vero", "Falso"],
     correct: 1,
