@@ -1,15 +1,124 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/SQLite-slides/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Corso completo di Basi di Dati e SQLite per studenti di informatica. 30 slide interattive con esempi pratici, esercizi e progetti." />
-    <meta name="keywords" content="SQLite, Database, SQL, Basi di Dati, ITTS Rimini, Corso Informatica, Tutorial" />
-    <title>Basi di Dati - Corso SQLite | ITTS Rimini</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL con SQLite, nel browser · Dispensa SQL</title>
+<meta name="description" content="Dispensa interattiva di SQL per la 5ª ITIS Informatica: DDL, DML, interrogazioni, join, aggregati, subquery, viste e trigger, con esercizi eseguibili nel browser sul caso Suonami.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/link.js"></script>
+<style>
+  body { font-size: 17px; }
+  .hero { padding: 40px 0 24px; }
+  .hero .eyebrow { margin-bottom: 14px; }
+  .hero h1 { font-family: var(--f-title); font-weight: 900; font-size: clamp(34px, 6vw, 60px); line-height: 1.08; background: linear-gradient(135deg, var(--accent), var(--accent-alt)); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 14px; }
+  .hero p { font-size: clamp(18px, 2.2vw, 22px); color: var(--text-dim); max-width: 46rem; }
+  .sezione { margin-top: 40px; }
+  .sezione > h2 { font-family: var(--f-title); font-size: clamp(24px, 3.4vw, 32px); color: var(--accent); margin: 0 0 4px; }
+  .sezione > p.sub { color: var(--text-muted); font-size: 16px; margin: 0 0 16px; }
+  .gruppo { margin-top: 26px; }
+  .griglia-card { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+  a.scheda { display: flex; flex-direction: column; gap: 6px; text-decoration: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-height: 44px; color: var(--text); border-top: 4px solid var(--accent); }
+  a.scheda:hover { border-color: var(--info); background: var(--bg-light); }
+  a.scheda .num { font-family: var(--f-mono); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+  a.scheda h4 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.25; }
+  a.scheda p { margin: 0; font-size: 16px; color: var(--text-dim); line-height: 1.45; }
+  a.scheda .vai { margin-top: auto; padding-top: 6px; font-size: 14px; font-weight: 600; color: var(--info-t); }
+  a.scheda.fondamenti { border-top-color: var(--accent); }
+  a.scheda.concettuale { border-top-color: var(--info); }
+  a.scheda.logica { border-top-color: var(--purple); }
+  a.scheda.realizzazione { border-top-color: var(--success); }
+  a.scheda.esame { border-top-color: var(--danger); }
+  a.scheda.piccola { padding: 12px 16px; }
+  a.scheda.piccola h4 { font-size: 18px; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 0; font-size: 14px; color: var(--text-muted); }
+  .legenda span::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+  footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-muted); }
+  footer kbd { font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="bg-texture"></div>
+<div class="page wide">
+
+  <header class="hero">
+    <div class="eyebrow">5ª ITIS Informatica · Informatica</div>
+    <h1>SQL con SQLite, nel browser</h1>
+    <p>Tredici lezioni dal primo <span class="mono">CREATE TABLE</span> alle query della seconda prova. Ogni esempio si esegue nella pagina, su un database vero: Suonami, una piattaforma di streaming musicale. Non serve installare niente.</p>
+    <div class="legenda" aria-label="Legenda dei colori">
+      <span style="--c: var(--accent)">Introduzione</span>
+      <span style="--c: var(--info)">Definire i dati (DDL)</span>
+      <span style="--c: var(--purple)">Modificare e interrogare</span>
+      <span style="--c: var(--success)">Oggetti e funzioni avanzate</span>
+      <span style="--c: var(--danger)">Esame</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="sezione" id="moduli" aria-labelledby="h-moduli">
+      <h2 id="h-moduli">Lezioni</h2>
+      <p class="sub">Ogni lezione è una presentazione con note per il docente (tasto <kbd>N</kbd>) e esercizi che si eseguono nella pagina. Il percorso numerato va dal più semplice al più avanzato.</p>
+      <div class="griglia-card">
+        <a class="scheda fondamenti" href="modulo-01-introduzione/slide.html"><span class="num">Lezione S01 · Introduzione</span><h4>Introduzione</h4><p>SQL con SQLite: famiglie di istruzioni, strumenti, il caso Suonami e la prima query.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda concettuale" href="modulo-02-ddl-tabelle/slide.html"><span class="num">Lezione S02 · Definire i dati</span><h4>DDL: creare tabelle</h4><p>CREATE TABLE, tipi di dato in SQLite, NOT NULL, DEFAULT, chiavi primarie, date e booleani.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda concettuale" href="modulo-03-ddl-vincoli/slide.html"><span class="num">Lezione S03 · Definire i dati</span><h4>DDL: vincoli e modifiche</h4><p>UNIQUE, CHECK, chiavi esterne e azioni referenziali, ALTER TABLE, DROP e indici.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda concettuale" href="modulo-04-dal-diagramma-allo-script/slide.html"><span class="num">Lezione S04 · Definire i dati</span><h4>Dal diagramma allo script</h4><p>Dallo schema E/R di Schemio al DDL eseguito qui; dati di esempio e controllo delle chiavi.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda logica" href="modulo-05-dml/slide.html"><span class="num">Lezione S05 · Modificare e interrogare</span><h4>DML: inserire, modificare, cancellare</h4><p>INSERT, UPDATE, DELETE, upsert e transazioni, leggendo gli errori dei vincoli.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda logica" href="modulo-06-select/slide.html"><span class="num">Lezione S06 · Modificare e interrogare</span><h4>Interrogazioni su una tabella</h4><p>SELECT, WHERE, LIKE, IS NULL, ORDER BY, LIMIT, DISTINCT ed espressioni calcolate.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda logica" href="modulo-07-join/slide.html"><span class="num">Lezione S07 · Modificare e interrogare</span><h4>JOIN</h4><p>INNER e LEFT JOIN, chiavi composte, self-join e la generalizzazione letta con SQL.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda logica" href="modulo-08-aggregati/slide.html"><span class="num">Lezione S08 · Modificare e interrogare</span><h4>Raggruppare</h4><p>COUNT, SUM, AVG, GROUP BY, HAVING, classifiche e il caso del NULL.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda logica" href="modulo-09-subquery/slide.html"><span class="num">Lezione S09 · Modificare e interrogare</span><h4>Subquery e insiemi</h4><p>Subquery scalari e correlate, IN, EXISTS, «per tutti», UNION, INTERSECT, EXCEPT.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda realizzazione" href="modulo-10-funzioni/slide.html"><span class="num">Lezione S10 · Oggetti e funzioni avanzate</span><h4>Funzioni</h4><p>Stringhe, date, CASE, COALESCE e CAST su dati di Suonami.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda realizzazione" href="modulo-11-viste-cte/slide.html"><span class="num">Lezione S11 · Oggetti e funzioni avanzate</span><h4>Viste, CTE, window functions</h4><p>Viste, WITH, CTE ricorsive, RANK, piano di esecuzione e JSON.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda realizzazione" href="modulo-12-trigger-sicurezza/slide.html"><span class="num">Lezione S12 · Oggetti e funzioni avanzate</span><h4>Trigger, permessi, sicurezza</h4><p>Trigger, GRANT e REVOKE, SQL injection, backup e PRAGMA utili.</p><span class="vai">Apri le slide →</span></a>
+        <a class="scheda esame" href="modulo-13-verso-esame/slide.html"><span class="num">Lezione S13 · Esame</span><h4>Verso la seconda prova</h4><p>Le query tipiche delle tracce, esercizi su Biblioteca, Torneo e Car pooling (traccia 2017) e consigli per scrivere SQL su carta.</p><span class="vai">Apri le slide →</span></a>
+      </div>
+    </section>
+
+    <section class="sezione" id="laboratorio" aria-labelledby="h-lab">
+      <h2 id="h-lab">Laboratorio</h2>
+      <p class="sub">SQL libero, senza esercizi guidati: si sceglie il database, si scrive, si esegue.</p>
+      <div class="griglia-card">
+        <a class="scheda realizzazione" href="laboratorio/index.html"><span class="num">Laboratorio</span><h4>Laboratorio SQL</h4><p>Suonami, Biblioteca, Torneo, Car pooling o un database vuoto; carica un file .sql o un progetto esportato da Schemio.</p><span class="vai">Apri il laboratorio →</span></a>
+      </div>
+    </section>
+
+    <section class="sezione" id="esercizi" aria-labelledby="h-es">
+      <h2 id="h-es">Esercizi</h2>
+      <p class="sub">Pagine di esercizi eseguibili, con suggerimenti e soluzione. Si usano anche dallo smartphone.</p>
+      <div class="griglia-card">
+        <a class="scheda logica" href="esercizi/index.html"><span class="num">Esercizi</span><h4>Elenco degli esercizi</h4><p>71 esercizi in quattro livelli, dal SELECT semplice alle richieste in stile esame, su Suonami, Biblioteca, Torneo e Car pooling; filtri per argomento e database.</p><span class="vai">Apri l'elenco →</span></a>
+      </div>
+    </section>
+
+    
+        <section class="sezione" id="quiz" aria-labelledby="h-quiz">
+      <h2 id="h-quiz">Quiz</h2>
+      <p class="sub">Domande a risposta chiusa con correzione immediata.</p>
+      <div class="griglia-card">
+        <a class="scheda realizzazione" href="quiz/quiz.html"><span class="num">Quiz</span><h4>Quiz per lezione</h4><p>Tredici lezioni, correzione immediata e spiegazione di ogni risposta.</p><span class="vai">Apri il quiz →</span></a>
+        <a class="scheda esame" href="quiz/quiz.html?modulo=finale"><span class="num">Verifica</span><h4>Verifica finale</h4><p>Domande da tutte le lezioni, come ripasso prima dell'esame.</p><span class="vai">Apri la verifica →</span></a>
+      </div>
+    </section>
+
+    <section class="sezione" id="altro" aria-labelledby="h-altro">
+      <h2 id="h-altro">Dispensa DBMS e Schemio</h2>
+      <p class="sub">La teoria sta nell'altra dispensa; per disegnare gli schemi c'è un editor online.</p>
+      <div class="griglia-card">
+        <a class="scheda concettuale" data-link="dbms.home" href="#"><span class="num">Dispensa DBMS</span><h4>Basi di dati: teoria e progettazione</h4><p>Modello E/R, modello relazionale, normalizzazione, algebra relazionale e seconda prova.</p><span class="vai">Apri la dispensa DBMS →</span></a>
+        <a class="scheda concettuale" data-link="schemio.suonami" href="#"><span class="num">Schemio</span><h4>Editor E/R, schema logico e SQL</h4><p>Apre il progetto Suonami: si modifica lo schema e si esporta il DDL da eseguire qui.</p><span class="vai">Apri l'editor →</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Scorciatoie nelle presentazioni: <kbd>←</kbd> <kbd>→</kbd> per scorrere, <kbd>N</kbd> note, <kbd>I</kbd> elenco slide, <kbd>F</kbd> schermo intero.
+    Il motore SQL (sql.js) si scarica dalla rete la prima volta. Le pagine funzionano anche aperte da file locale. I dati del caso Suonami sono inventati.
+  </footer>
+</div>
+</body>
 </html>

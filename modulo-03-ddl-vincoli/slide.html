@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S03 · DDL: vincoli e modifiche · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { Box, Grid, Card, Table, ActivityBadge, SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'DDL: vincoli e modifiche',
+    sottotitolo: 'UNIQUE, CHECK, chiavi esterne, azioni referenziali, ALTER TABLE e indici.',
+    note: ['Dopo le tabelle, le regole. I vincoli fanno rispettare al database ciò che nello schema logico è scritto a parole: valori unici, intervalli ammessi, riferimenti tra tabelle.',
+           'Qui si usa il database di Suonami già costruito e, dove serve costruire, un database vuoto. Alla fine si riscrive il DDL di Suonami dallo schema logico.'] },
+
+  { sezione: 'UNIQUE', titolo: 'UNIQUE: nessun doppione',
+    contenuto: () => (
+      <div className="stack">
+        <pre className="out big" style={{ whiteSpace: 'pre-wrap' }}>{`username  TEXT NOT NULL UNIQUE,
+email     TEXT NOT NULL UNIQUE,`}</pre>
+        <SqlRunner id="s03-unique" title="username già presente" db="suonami"
+          sql={`INSERT INTO utente (username, email, data_nascita, data_iscrizione)
+VALUES ('giulia_b', 'altra@example.org', '2000-05-01', '2026-11-01');`} />
+      </div>
+    ),
+    note: ['UNIQUE impedisce che due righe abbiano lo stesso valore nella colonna. La chiave primaria è unica per definizione, ma una tabella può avere una sola chiave primaria e più colonne UNIQUE.',
+           'Qui l\'username «giulia_b» c\'è già: l\'inserimento fallisce e il messaggio dice quale colonna è in conflitto. Provare a cambiare l\'username e rieseguire: stavolta l\'inserimento riesce, perché anche la email è nuova. Con Ripristina database la riga sparisce.'] },
+
+  { sezione: 'UNIQUE', titolo: 'UNIQUE su più colonne',
+    contenuto: () => (
+      <div className="stack">
+        <pre className="out big" style={{ whiteSpace: 'pre-wrap' }}>{`UNIQUE (id_utente, nome)`}</pre>
+        <SqlRunner id="s03-unique2" title="nome unico per utente" db="suonami"
+          sql={`INSERT INTO playlist (nome, data_creazione, id_utente)
+VALUES ('Palestra', '2026-11-02', 2);`} />
+        <p className="small muted">L'utente 2 ha già una playlist «Palestra». Un altro utente può chiamare la sua allo stesso modo: è la coppia (utente, nome) a dover essere unica.</p>
+      </div>
+    ),
+    note: ['Il vincolo UNIQUE può riguardare più colonne insieme: conta la combinazione. È la regola RV4 di Suonami, il nome di una playlist è unico per lo stesso utente.',
+           'Per vedere che un altro utente può usare lo stesso nome, cambiare id_utente da 2 a 5 e rieseguire.'] },
+
+  { sezione: 'UNIQUE', titolo: 'UNIQUE e NULL',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s03-null" title="più NULL in una colonna UNIQUE" db="vuoto"
+          sql={`CREATE TABLE prova (codice TEXT UNIQUE);
+INSERT INTO prova VALUES ('A1');
+INSERT INTO prova VALUES (NULL);
+INSERT INTO prova VALUES (NULL);
+SELECT codice, codice IS NULL AS mancante FROM prova;`} />
+        <Box type="warn" title="Attenzione">
+          In una colonna UNIQUE i NULL non si considerano uguali tra loro: se serve un valore sempre presente si aggiunge NOT NULL.
+        </Box>
+      </div>
+    ),
+    note: ['Due NULL non sono uguali: per SQL il NULL è «valore sconosciuto», e due sconosciuti non sono lo stesso valore. Perciò una colonna UNIQUE senza NOT NULL accetta tanti NULL.',
+           'Tornerà nella lezione sulle interrogazioni: per cercare i NULL non si usa il segno uguale.'] },
+
+  { sezione: 'CHECK', titolo: 'CHECK: una regola sul valore',
+    contenuto: () => (
+      <div className="stack">
+        <pre className="out big" style={{ whiteSpace: 'pre-wrap' }}>{`piano       TEXT NOT NULL DEFAULT 'free'
+              CHECK (piano IN ('free', 'premium', 'studenti')),
+durata_sec  INTEGER NOT NULL CHECK (durata_sec > 0),`}</pre>
+        <SqlRunner id="s03-check" title="piano non ammesso" db="suonami"
+          sql={`INSERT INTO utente (username, email, data_nascita, data_iscrizione, piano)
+VALUES ('nuovo_utente', 'nuovo@example.org', '2000-05-01', '2026-11-01', 'gold');`} />
+      </div>
+    ),
+    note: ['CHECK contiene una condizione: se è falsa per la riga, la modifica viene rifiutata. Vale per INSERT e per UPDATE.',
+           'Il piano «gold» non è tra i valori ammessi. Provare anche con una durata negativa: UPDATE brano SET durata_sec = -5 WHERE id_album = 1 AND numero = 1.',
+           'In SQLite il CHECK è l\'unico modo per limitare i valori di una colonna: non esiste un tipo enumerato.'] },
+
+  { sezione: 'CHECK', titolo: 'CHECK ed ENUM in MySQL',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`piano TEXT NOT NULL DEFAULT 'free'
+  CHECK (piano IN ('free', 'premium', 'studenti'))`}
+        mysql={`piano ENUM('free', 'premium', 'studenti')
+  NOT NULL DEFAULT 'free'`}
+        note="MySQL ha il tipo ENUM per un elenco di valori fissi. Il CHECK esiste ma è applicato solo dalla versione 8.0.16: nelle versioni precedenti veniva letto e ignorato." />
+    ),
+    note: ['In MySQL i valori fissi si dichiarano di solito con ENUM. Il CHECK funziona dalla 8.0.16: su un server più vecchio si scrive senza errori ma non fa nulla.',
+           'Questa trappola ricorre spesso: uno script che sembra proteggere i dati e invece non lo fa.'] },
+
+  { sezione: 'FOREIGN KEY', titolo: 'FOREIGN KEY: un riferimento che deve esistere',
+    contenuto: () => (
+      <div className="stack">
+        <pre className="out big" style={{ whiteSpace: 'pre-wrap' }}>{`id_artista  INTEGER NOT NULL REFERENCES artista(id_artista)`}</pre>
+        <SqlRunner id="s03-fk" title="artista inesistente" db="suonami"
+          sql={`INSERT INTO album (titolo, anno, id_artista)
+VALUES ('Fantasma', 2026, 999);`} />
+        <p className="small muted">Ogni valore di <span className="mono">album.id_artista</span> deve comparire in <span className="mono">artista.id_artista</span>. È l'integrità referenziale, già vista nella dispensa DBMS.</p>
+      </div>
+    ),
+    note: ['REFERENCES dichiara la chiave esterna: la colonna può contenere solo valori che esistono nella chiave primaria della tabella riferita. Si può scrivere sulla colonna o, in fondo, con FOREIGN KEY (colonna) REFERENCES tabella(colonna).',
+           'L\'artista 999 non esiste, l\'inserimento viene rifiutato. L\'errore è sempre lo stesso messaggio generico, perché SQLite non dice quale chiave esterna è violata.'] },
+
+  { sezione: 'FOREIGN KEY', titolo: 'PRAGMA foreign_keys',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s03-pragma" title="chiavi esterne spente" db="suonami"
+          sql={`PRAGMA foreign_keys = OFF;
+INSERT INTO album (titolo, anno, id_artista)
+VALUES ('Fantasma', 2026, 999);
+PRAGMA foreign_key_check;`} />
+        <Box type="danger" title="Insidia">
+          SQLite per impostazione predefinita non controlla le chiavi esterne: vanno attivate con <span className="mono">PRAGMA foreign_keys = ON</span> a ogni nuova connessione. L'esecutore lo fa per te.
+        </Box>
+      </div>
+    ),
+    note: ['Con il controllo spento l\'album fantasma entra senza errori. Il PRAGMA foreign_key_check elenca le righe che violano una chiave esterna: serve per controllare un database caricato da un file.',
+           'DB Browser for SQLite ha il controllo attivo per impostazione predefinita, ma il programma sqlite3 no: se uno script funziona in un posto e non nell\'altro, la causa è questa.'] },
+
+  { sezione: 'FOREIGN KEY', titolo: 'Chiavi esterne in MySQL',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`PRAGMA foreign_keys = ON;
+-- da ripetere a ogni connessione
+
+CREATE TABLE album (
+  ...
+  id_artista INTEGER NOT NULL
+    REFERENCES artista(id_artista)
+);`}
+        mysql={`-- niente da attivare: con InnoDB
+-- le chiavi esterne sono sempre attive
+
+CREATE TABLE album (
+  ...
+  id_artista INT NOT NULL,
+  FOREIGN KEY (id_artista)
+    REFERENCES artista(id_artista)
+) ENGINE = InnoDB;`}
+        note="InnoDB è il motore predefinito di MySQL e controlla le chiavi esterne. In MySQL la chiave esterna si scrive in fondo, con FOREIGN KEY: la forma abbreviata sulla colonna viene accettata ma ignorata." />
+    ),
+    note: ['In MySQL le chiavi esterne sono sempre attive con InnoDB. Il dettaglio importante è la sintassi: la forma breve REFERENCES scritta sulla colonna viene letta e scartata, quindi in MySQL si scrive sempre FOREIGN KEY in fondo.',
+           'Per questo il file suonami-mysql.sql è scritto con FOREIGN KEY e quello per SQLite con REFERENCES sulla colonna.'] },
+
+  { sezione: 'Chiavi composte', titolo: 'Chiave composta e identificatore esterno',
+    contenuto: () => (
+      <SqlRunner id="s03-composta" title="brano(id_album, numero)" db="vuoto" showSchema
+        sql={`CREATE TABLE album (id_album INTEGER PRIMARY KEY, titolo TEXT NOT NULL);
+CREATE TABLE brano (
+  id_album  INTEGER NOT NULL REFERENCES album(id_album),
+  numero    INTEGER NOT NULL CHECK (numero >= 1),
+  titolo    TEXT NOT NULL,
+  PRIMARY KEY (id_album, numero)
+);
+INSERT INTO album VALUES (1, 'Venti contrari'), (2, 'Sabbie mobili');
+INSERT INTO brano VALUES (1, 1, 'Prima traccia'), (2, 1, 'Prima traccia');
+INSERT INTO brano VALUES (1, 1, 'Doppione');`} />
+    ),
+    note: ['Il brano è identificato dal numero di traccia dentro il suo album: è l\'identificatore esterno del modello E/R. In SQL diventa una chiave primaria con due colonne, di cui una è anche chiave esterna.',
+           'La traccia 1 può esistere in album diversi. Ma una seconda traccia 1 nello stesso album viola la chiave primaria: l\'ultimo INSERT dà errore.',
+           'La chiave composta si scrive in fondo alla tabella con PRIMARY KEY (colonna1, colonna2): non si può scrivere sulle singole colonne.'] },
+
+  { sezione: 'Chiavi composte', titolo: 'Chiavi esterne composte',
+    contenuto: () => (
+      <SqlRunner id="s03-fkcomposta" title="contiene → brano" db="suonami"
+        sql={`SELECT sql FROM sqlite_master WHERE name = 'contiene';
+INSERT INTO contiene (id_playlist, id_album, numero, posizione, data_aggiunta)
+VALUES (1, 1, 99, 20, '2026-11-02');`} />
+    ),
+    note: ['La tabella contiene riferisce un brano, che ha una chiave composta: la chiave esterna deve essere composta anch’essa e nominare le due colonne nello stesso ordine.',
+           'Il primo risultato mostra il CREATE TABLE vero di contiene, memorizzato in sqlite_master. L\'inserimento che segue cita il brano 99 dell\'album 1, che non esiste: la chiave esterna composta lo rifiuta.'] },
+
+  { sezione: 'Azioni referenziali', titolo: 'Che cosa succede alle righe collegate',
+    contenuto: () => (
+      <div className="stack">
+        <Table head={['Azione', 'Cosa succede alla riga che fa riferimento', 'In Suonami']} rows={[
+          ['NO ACTION', 'L\'operazione è rifiutata (azione predefinita)', 'brano → genere, alla cancellazione'],
+          ['RESTRICT', 'L\'operazione è rifiutata subito', 'album → artista'],
+          ['CASCADE', 'Si cancella o si aggiorna anche la riga collegata', 'contiene → playlist, brano → album'],
+          ['SET NULL', 'La colonna diventa NULL', 'genere → genere_padre'],
+        ]} />
+        <p className="small muted">Si scrivono dopo la chiave esterna: <span className="mono">ON DELETE CASCADE</span> per la cancellazione, <span className="mono">ON UPDATE CASCADE</span> per la modifica della chiave.</p>
+      </div>
+    ),
+    note: ['Quando si cancella (o si modifica) una riga che altre righe referenziano, il DBMS ha quattro scelte. La scelta va fatta guardando il significato: i brani di una playlist non hanno senso senza la playlist, gli album di un artista invece sì e vanno protetti.',
+           'SET DEFAULT esiste ma si usa raramente.'] },
+
+  { sezione: 'Azioni referenziali', titolo: 'ON DELETE CASCADE',
+    contenuto: () => (
+      <SqlRunner id="s03-cascade" title="cancellare una playlist" db="suonami"
+        sql={`SELECT count(*) AS brani_in_playlist FROM contiene WHERE id_playlist = 1;
+DELETE FROM playlist WHERE id_playlist = 1;
+SELECT count(*) AS dopo_la_cancellazione FROM contiene WHERE id_playlist = 1;`} />
+    ),
+    note: ['La playlist 1 ha due brani. Cancellando la playlist, le righe di contiene che la riguardano spariscono da sole: nessun DELETE esplicito.',
+           'Il vantaggio è la coerenza; il rischio è cancellare molto con un solo comando, per questo si usa solo dove ha senso.'] },
+
+  { sezione: 'Azioni referenziali', titolo: 'ON DELETE SET NULL',
+    contenuto: () => (
+      <SqlRunner id="s03-setnull" title="genere padre cancellato" db="suonami"
+        sql={`DELETE FROM brano WHERE genere = 'Punk rock';
+DELETE FROM genere WHERE nome = 'Punk rock';
+SELECT nome, genere_padre FROM genere WHERE nome = 'Pop punk';`} />
+    ),
+    note: ['«Pop punk» è figlio di «Punk rock». Cancellando il genere padre, il figlio resta ma diventa un genere radice: la colonna genere_padre passa a NULL.',
+           'Il primo DELETE toglie i brani di quel genere, perché brano → genere non ha un\'azione di cancellazione e quindi li difende. Provare a eseguire solo il secondo DELETE: dà errore.'] },
+
+  { sezione: 'Azioni referenziali', titolo: 'ON DELETE RESTRICT',
+    contenuto: () => (
+      <SqlRunner id="s03-restrict" title="artista con album" db="suonami"
+        sql={`DELETE FROM artista WHERE id_artista = 1;`} />
+    ),
+    note: ['L\'artista 1 ha degli album: la cancellazione è rifiutata. È una scelta voluta: cancellare un artista farebbe sparire il catalogo senza avvisare.',
+           'Per cancellare davvero si devono prima togliere gli album, oppure cambiare l\'azione.'] },
+
+  { sezione: 'Azioni referenziali', titolo: 'ON UPDATE CASCADE',
+    contenuto: () => (
+      <SqlRunner id="s03-update" title="rinominare un genere" db="suonami"
+        sql={`UPDATE genere SET nome = 'Punk' WHERE nome = 'Punk rock';
+SELECT titolo, genere FROM brano WHERE genere = 'Punk';
+SELECT nome, genere_padre FROM genere WHERE genere_padre = 'Punk';`} />
+    ),
+    note: ['Il nome del genere è la chiave primaria, una chiave naturale: se cambia, tutte le righe che la citano devono seguire. ON UPDATE CASCADE lo fa in automatico.',
+           'Per questo Suonami ha scelto questa azione sui riferimenti a genere. Con una chiave numerica che non cambia mai non servirebbe.'] },
+
+  { sezione: 'Azioni referenziali', titolo: 'Azioni e CHECK in MySQL',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`CREATE TABLE segue (
+  id_seguace INTEGER NOT NULL
+    REFERENCES utente(id_utente)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  id_seguito INTEGER NOT NULL
+    REFERENCES utente(id_utente),
+  CHECK (id_seguace <> id_seguito)
+);
+-- accettato`}
+        mysql={`-- errore 3823: la colonna del CHECK
+-- non può avere ON UPDATE CASCADE
+-- né ON DELETE SET NULL.
+-- ON DELETE CASCADE, invece, è ammesso:
+FOREIGN KEY (id_seguace)
+  REFERENCES utente(id_utente)
+  ON DELETE CASCADE`}
+        note="In MySQL una colonna usata in un CHECK non può avere ON UPDATE CASCADE né ON DELETE SET NULL. Per questo la tabella segue di Suonami ha solo ON DELETE CASCADE." />
+    ),
+    note: ['Una restrizione di MySQL 8 che in SQLite non c\'è, provata sul server. Il file suonami-mysql.sql la evita dichiarando solo ON DELETE CASCADE sulla tabella segue.',
+           'È un buon esempio di quanto i dialetti, pur partendo dallo stesso standard, possano rifiutare script identici.'] },
+
+  { sezione: 'Relazioni ricorsive', titolo: 'Chiavi esterne verso la stessa tabella',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s03-ricorsive" title="genere e segue" db="suonami" maxRows={5}
+          sql={`SELECT nome, genere_padre FROM genere WHERE genere_padre IS NOT NULL;
+INSERT INTO segue (id_seguace, id_seguito, dal) VALUES (1, 1, '2026-11-01');`} />
+        <p className="small muted">Una chiave esterna può puntare alla propria tabella: <span className="mono">genere_padre</span> verso <span className="mono">genere</span> (1:N), <span className="mono">segue</span> con due chiavi verso <span className="mono">utente</span> (N:N).</p>
+      </div>
+    ),
+    note: ['Le relazioni ricorsive dello schema E/R diventano chiavi esterne verso la stessa tabella. Per genere è una colonna; per segue è una tabella con due colonne che puntano entrambe a utente, con ruoli diversi (seguace e seguito).',
+           'Il CHECK id_seguace <> id_seguito realizza la regola RV1: un utente non segue sé stesso. L\'inserimento in fondo viene rifiutato.'] },
+
+  { sezione: 'ALTER TABLE', titolo: 'ALTER TABLE: aggiungere e rinominare',
+    contenuto: () => (
+      <SqlRunner id="s03-alter" title="ADD COLUMN e RENAME" db="suonami"
+        sql={`ALTER TABLE utente ADD COLUMN citta TEXT;
+ALTER TABLE utente RENAME COLUMN citta TO comune;
+ALTER TABLE playlist RENAME TO elenco_playlist;
+SELECT name, type FROM pragma_table_info('utente');`} />
+    ),
+    note: ['ALTER TABLE modifica una tabella esistente senza perdere i dati. SQLite permette di aggiungere una colonna, rinominare una colonna e rinominare la tabella (e anche cancellare una colonna con DROP COLUMN).',
+           'Rinominando la tabella playlist, SQLite aggiorna da solo anche i riferimenti che la citano, per esempio da contiene.'] },
+
+  { sezione: 'ALTER TABLE', titolo: 'I limiti di ALTER TABLE in SQLite',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s03-limiti" title="colonna NOT NULL senza default" db="suonami"
+          sql={`ALTER TABLE utente ADD COLUMN citta TEXT NOT NULL;`} />
+        <Grid cols={2} stretch>
+          <Box type="success" title="Si può">Aggiungere una colonna, anche con DEFAULT. Rinominare tabelle e colonne. Cancellare una colonna non usata in vincoli.</Box>
+          <Box type="warn" title="Non si può">Cambiare il tipo di una colonna, aggiungere o togliere un vincolo (CHECK, chiave esterna), aggiungere UNIQUE.</Box>
+        </Grid>
+      </div>
+    ),
+    note: ['Una colonna NOT NULL aggiunta a una tabella con righe ha bisogno di un valore predefinito: altrimenti le righe esistenti resterebbero senza valore.',
+           'Tutto il resto, cioè modificare vincoli e tipi, in SQLite non è previsto: si ricostruisce la tabella, come nella slide successiva.'] },
+
+  { sezione: 'ALTER TABLE', titolo: 'Ricostruire la tabella',
+    contenuto: () => (
+      <SqlRunner id="s03-ricostruisci" title="aggiungere un CHECK a playlist" db="suonami" height={190}
+        sql={`PRAGMA foreign_keys = OFF;
+BEGIN;
+CREATE TABLE playlist_nuova (
+  id_playlist     INTEGER PRIMARY KEY,
+  nome            TEXT NOT NULL CHECK (length(nome) > 0),
+  pubblica        INTEGER NOT NULL DEFAULT 1 CHECK (pubblica IN (0, 1)),
+  data_creazione  TEXT NOT NULL,
+  id_utente       INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
+  UNIQUE (id_utente, nome)
+);
+INSERT INTO playlist_nuova SELECT * FROM playlist;
+DROP TABLE playlist;
+ALTER TABLE playlist_nuova RENAME TO playlist;
+COMMIT;
+PRAGMA foreign_keys = ON;
+INSERT INTO playlist (nome, data_creazione, id_utente) VALUES ('', '2026-11-02', 2);`} />
+    ),
+    note: ['Per aggiungere un vincolo a una tabella esistente: si crea la nuova versione con il vincolo, si copiano i dati, si cancella la vecchia, si rinomina la nuova. Le chiavi esterne vanno spente durante l\'operazione, e il tutto si racchiude in una transazione.',
+           'L\'ultimo INSERT, con il nome vuoto, ora viene rifiutato dal nuovo CHECK. Le righe di contiene che puntano a playlist sono rimaste al loro posto.',
+           'Con un database vero conviene fare una copia del file prima.'] },
+
+  { sezione: 'ALTER TABLE', titolo: 'ALTER TABLE in MySQL',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`-- cambiare tipo o vincoli:
+-- si ricostruisce la tabella
+-- (create, copia, drop, rename)
+
+ALTER TABLE utente
+  RENAME COLUMN citta TO comune;`}
+        mysql={`ALTER TABLE utente
+  MODIFY piano VARCHAR(10) NOT NULL;
+
+ALTER TABLE album
+  DROP FOREIGN KEY album_ibfk_1;
+
+ALTER TABLE playlist
+  ADD CONSTRAINT chk_nome
+  CHECK (CHAR_LENGTH(nome) > 0);`}
+        note="MySQL modifica tipi e vincoli direttamente con MODIFY, ADD CONSTRAINT e DROP. Le chiavi esterne senza nome hanno un nome generato, che si legge con SHOW CREATE TABLE." />
+    ),
+    note: ['È qui che MySQL è molto più comodo: cambiare il tipo di una colonna è un solo comando. Il costo è che sui dati grandi la modifica può richiedere tempo.',
+           'Per togliere una chiave esterna in MySQL serve il suo nome: se non lo si è dato, lo si ricava con SHOW CREATE TABLE.'] },
+
+  { sezione: 'DROP', titolo: 'DROP e ordine di creazione',
+    contenuto: () => (
+      <div className="stack">
+        <Table head={['Livello', 'Tabelle', 'Da cosa dipendono']} rows={[
+          ['1', 'genere, artista, utente', 'da nessuna altra tabella'],
+          ['2', 'solista, gruppo, album, segue, playlist', 'dal livello 1'],
+          ['3', 'membro, brano', 'dal livello 2 (e da genere)'],
+          ['4', 'contiene, ascolta', 'dal livello 3'],
+        ]} />
+        <p>Si <b>creano</b> le tabelle dal livello 1 al livello 4 e si <b>cancellano</b> in ordine inverso: prima le tabelle che dipendono, poi quelle da cui dipendono.</p>
+      </div>
+    ),
+    note: ['Una tabella con chiave esterna può essere creata solo dopo quella che riferisce. Lo script di Suonami segue proprio questo ordine.',
+           'Per cancellare vale l\'ordine opposto: se si prova a cancellare una tabella ancora referenziata da righe esistenti, la cancellazione è rifiutata.',
+           'Eccezione: le tabelle con riferimenti circolari, che si vedono nel caso Torneo, si creano senza una chiave e la si aggiunge dopo.'] },
+
+  { sezione: 'DROP', titolo: 'DROP TABLE',
+    contenuto: () => (
+      <SqlRunner id="s03-drop" title="cancellare una tabella" db="suonami"
+        sql={`DROP TABLE artista;`} />
+    ),
+    note: ['DROP TABLE cancella struttura e dati, senza chiedere conferma. Con le chiavi esterne attive, la tabella artista non si può cancellare finché album ci fa riferimento.',
+           'Provare con DROP TABLE ascolta: riesce, perché nessuna tabella dipende da ascolta. DROP TABLE IF EXISTS nome evita l\'errore quando la tabella non c\'è, ed è utile negli script che si rieseguono.',
+           'Ripristina database rimette tutto a posto.'] },
+
+  { sezione: 'Indici', titolo: 'CREATE INDEX e il piano di esecuzione',
+    contenuto: () => (
+      <SqlRunner id="s03-indice" title="EXPLAIN QUERY PLAN" db="suonami" height={170}
+        sql={`EXPLAIN QUERY PLAN
+SELECT * FROM utente WHERE data_iscrizione >= '2026-01-01';
+CREATE INDEX idx_utente_iscrizione ON utente(data_iscrizione);
+EXPLAIN QUERY PLAN
+SELECT * FROM utente WHERE data_iscrizione >= '2026-01-01';`} />
+    ),
+    note: ['Un indice è una struttura accessoria che permette di trovare le righe senza leggere tutta la tabella. Si crea con CREATE INDEX e non cambia i risultati delle query, solo la strada per ottenerli.',
+           'EXPLAIN QUERY PLAN descrive la strada scelta: prima SCAN, cioè legge tutta la tabella; dopo l\'indice SEARCH, cioè salta alle righe giuste.',
+           'In SQLite le chiavi esterne non creano un indice sulla colonna: se serve si scrive a mano, come idx_album_artista nel file di Suonami. I vantaggi e i costi degli indici sono nella dispensa DBMS, modulo 13.'] },
+
+  { sezione: 'Indici', titolo: 'Indici in MySQL',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`CREATE INDEX idx_album_artista
+  ON album(id_artista);
+
+EXPLAIN QUERY PLAN
+SELECT * FROM album
+WHERE id_artista = 3;`}
+        mysql={`-- l'indice sulla chiave esterna
+-- lo crea da solo InnoDB
+
+CREATE INDEX idx_utente_iscrizione
+  ON utente(data_iscrizione);
+
+EXPLAIN SELECT * FROM utente
+WHERE data_iscrizione >= '2026-01-01';`}
+        note="Il comando CREATE INDEX è uguale. In MySQL InnoDB crea da solo l'indice sulle colonne con chiave esterna, e il piano si legge con EXPLAIN invece di EXPLAIN QUERY PLAN." />
+    ),
+    note: ['CREATE INDEX è identico nei due DBMS. Cambiano due dettagli: gli indici sulle chiavi esterne, creati in automatico da InnoDB, e il comando per leggere il piano.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1: genere e artista',
+    contenuto: () => (
+      <SqlExercise n={1} id="s03-es1" maxRows={5}
+        text="Scrivi il DDL di GENERE(nome, descrizione, genere_padre → GENERE) e ARTISTA(id_artista, nome_arte, paese). Il nome d'arte è obbligatorio e unico; il paese è obbligatorio, di due lettere, e vale 'IT' se non indicato; il genere padre, se c'è, deve esistere."
+        hints={['genere ha una chiave esterna verso sé stessa: REFERENCES genere(nome).', 'Il paese ha DEFAULT, NOT NULL e CHECK (length(paese) = 2).']}
+        db="vuoto"
+        solution={`CREATE TABLE genere (
+  nome          TEXT PRIMARY KEY,
+  descrizione   TEXT,
+  genere_padre  TEXT REFERENCES genere(nome) ON DELETE SET NULL ON UPDATE CASCADE
+);
+CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY,
+  nome_arte   TEXT NOT NULL UNIQUE,
+  paese       TEXT NOT NULL DEFAULT 'IT' CHECK (length(paese) = 2)
+);`} />
+    ),
+    note: 'Si verifica la struttura (colonne, tipi, NOT NULL, chiave primaria). I vincoli UNIQUE, CHECK e le chiavi esterne si controllano con le prove di violazione: dopo aver creato le tabelle, provare un INSERT che li viola.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2: solista, gruppo, membro',
+    contenuto: () => (
+      <SqlExercise n={2} id="s03-es2" maxRows={5}
+        text="SOLISTA(id_artista → ARTISTA, nome, cognome, data_nascita opzionale), GRUPPO(id_artista → ARTISTA, anno_formazione), MEMBRO(id_solista → SOLISTA, id_gruppo → GRUPPO, dal, al opzionale, ruolo). In MEMBRO la chiave è composta e al, se c'è, non è minore di dal."
+        hints={['La chiave primaria di solista è anche chiave esterna: id_artista INTEGER PRIMARY KEY REFERENCES artista(id_artista).', 'CHECK (al IS NULL OR al >= dal) si scrive in fondo alla tabella.']}
+        sql={`CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY,
+  nome_arte   TEXT NOT NULL UNIQUE,
+  paese       TEXT NOT NULL DEFAULT 'IT'
+);
+-- scrivi qui solista, gruppo e membro`}
+        db="vuoto"
+        solution={`CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY,
+  nome_arte   TEXT NOT NULL UNIQUE,
+  paese       TEXT NOT NULL DEFAULT 'IT'
+);
+CREATE TABLE solista (
+  id_artista    INTEGER PRIMARY KEY REFERENCES artista(id_artista) ON DELETE CASCADE,
+  nome          TEXT NOT NULL,
+  cognome       TEXT NOT NULL,
+  data_nascita  TEXT
+);
+CREATE TABLE gruppo (
+  id_artista       INTEGER PRIMARY KEY REFERENCES artista(id_artista) ON DELETE CASCADE,
+  anno_formazione  INTEGER NOT NULL
+);
+CREATE TABLE membro (
+  id_solista  INTEGER NOT NULL REFERENCES solista(id_artista) ON DELETE CASCADE,
+  id_gruppo   INTEGER NOT NULL REFERENCES gruppo(id_artista) ON DELETE CASCADE,
+  dal         INTEGER NOT NULL,
+  al          INTEGER,
+  ruolo       TEXT NOT NULL,
+  PRIMARY KEY (id_solista, id_gruppo),
+  CHECK (al IS NULL OR al >= dal)
+);`} />
+    ),
+    note: 'La generalizzazione è stata tradotta con tre tabelle: la chiave primaria delle figlie è anche chiave esterna verso il padre. Il CHECK su al e dal realizza la regola RV3.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3: album e brano',
+    contenuto: () => (
+      <SqlExercise n={3} id="s03-es3" maxRows={5}
+        text="ALBUM(id_album, titolo, anno, tipo, id_artista → ARTISTA): il tipo è album, EP o singolo e vale 'album' se non indicato. BRANO(id_album → ALBUM, numero, titolo, durata_sec, esplicito, genere → GENERE): chiave (id_album, numero), numero almeno 1, durata positiva, esplicito 0 o 1 con default 0."
+        hints={['Il tipo usa CHECK (tipo IN (\'album\', \'EP\', \'singolo\')).', 'La chiave primaria di brano si scrive in fondo: PRIMARY KEY (id_album, numero).']}
+        sql={`CREATE TABLE genere (nome TEXT PRIMARY KEY);
+CREATE TABLE artista (id_artista INTEGER PRIMARY KEY);
+-- scrivi qui album e brano`}
+        db="vuoto"
+        solution={`CREATE TABLE genere (nome TEXT PRIMARY KEY);
+CREATE TABLE artista (id_artista INTEGER PRIMARY KEY);
+CREATE TABLE album (
+  id_album    INTEGER PRIMARY KEY,
+  titolo      TEXT NOT NULL,
+  anno        INTEGER NOT NULL CHECK (anno BETWEEN 1950 AND 2100),
+  tipo        TEXT NOT NULL DEFAULT 'album' CHECK (tipo IN ('album', 'EP', 'singolo')),
+  id_artista  INTEGER NOT NULL REFERENCES artista(id_artista) ON DELETE RESTRICT
+);
+CREATE TABLE brano (
+  id_album    INTEGER NOT NULL REFERENCES album(id_album) ON DELETE CASCADE,
+  numero      INTEGER NOT NULL CHECK (numero >= 1),
+  titolo      TEXT NOT NULL,
+  durata_sec  INTEGER NOT NULL CHECK (durata_sec > 0),
+  esplicito   INTEGER NOT NULL DEFAULT 0 CHECK (esplicito IN (0, 1)),
+  genere      TEXT NOT NULL REFERENCES genere(nome) ON UPDATE CASCADE,
+  PRIMARY KEY (id_album, numero)
+);`} />
+    ),
+    note: 'Qui compare l\'identificatore esterno: la chiave di brano è composta e una parte è anche chiave esterna verso album. L\'azione di cancellazione sugli album è RESTRICT, quella sui brani è CASCADE, come in Suonami.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4: utente, segue, playlist',
+    contenuto: () => (
+      <SqlExercise n={4} id="s03-es4" maxRows={5}
+        text="UTENTE(id_utente, username, email, data_nascita, data_iscrizione, piano): username ed email obbligatori e unici, piano free, premium o studenti (default free). SEGUE(id_seguace → UTENTE, id_seguito → UTENTE, dal): chiave composta, nessuno segue sé stesso. PLAYLIST(id_playlist, nome, pubblica 0/1 default 1, data_creazione, id_utente → UTENTE): nome unico per utente."
+        hints={['SEGUE ha due chiavi esterne verso la stessa tabella.', 'In PLAYLIST il vincolo UNIQUE riguarda due colonne: UNIQUE (id_utente, nome).']}
+        db="vuoto"
+        solution={`CREATE TABLE utente (
+  id_utente        INTEGER PRIMARY KEY,
+  username         TEXT NOT NULL UNIQUE,
+  email            TEXT NOT NULL UNIQUE,
+  data_nascita     TEXT NOT NULL,
+  data_iscrizione  TEXT NOT NULL,
+  piano            TEXT NOT NULL DEFAULT 'free' CHECK (piano IN ('free', 'premium', 'studenti'))
+);
+CREATE TABLE segue (
+  id_seguace  INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
+  id_seguito  INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
+  dal         TEXT NOT NULL,
+  PRIMARY KEY (id_seguace, id_seguito),
+  CHECK (id_seguace <> id_seguito)
+);
+CREATE TABLE playlist (
+  id_playlist     INTEGER PRIMARY KEY,
+  nome            TEXT NOT NULL,
+  pubblica        INTEGER NOT NULL DEFAULT 1 CHECK (pubblica IN (0, 1)),
+  data_creazione  TEXT NOT NULL,
+  id_utente       INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
+  UNIQUE (id_utente, nome)
+);`} />
+    ),
+    note: 'Esercizio più lungo: tre tabelle, una relazione ricorsiva N:N e due vincoli di unicità. Conviene procedere una tabella alla volta, eseguendo dopo ognuna.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 5: contiene e ascolta',
+    contenuto: () => (
+      <SqlExercise n={5} id="s03-es5" maxRows={5}
+        text="CONTIENE(id_playlist → PLAYLIST, (id_album, numero) → BRANO, posizione, data_aggiunta): chiave (id_playlist, id_album, numero), posizione almeno 1 e unica nella playlist. ASCOLTA(id_utente → UTENTE, (id_album, numero) → BRANO, n_ascolti, ultimo_ascolto, mi_piace): chiave (id_utente, id_album, numero), n_ascolti almeno 1 con default 1, mi_piace 0 o 1 con default 0."
+        hints={['La chiave esterna verso brano è composta: FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero).', 'Le tabelle da cui dipendono sono già scritte in versione ridotta.']}
+        sql={`CREATE TABLE utente (id_utente INTEGER PRIMARY KEY);
+CREATE TABLE playlist (id_playlist INTEGER PRIMARY KEY);
+CREATE TABLE album (id_album INTEGER PRIMARY KEY);
+CREATE TABLE brano (
+  id_album INTEGER NOT NULL REFERENCES album(id_album),
+  numero   INTEGER NOT NULL,
+  PRIMARY KEY (id_album, numero)
+);
+-- scrivi qui contiene e ascolta`}
+        db="vuoto"
+        solution={`CREATE TABLE utente (id_utente INTEGER PRIMARY KEY);
+CREATE TABLE playlist (id_playlist INTEGER PRIMARY KEY);
+CREATE TABLE album (id_album INTEGER PRIMARY KEY);
+CREATE TABLE brano (
+  id_album INTEGER NOT NULL REFERENCES album(id_album),
+  numero   INTEGER NOT NULL,
+  PRIMARY KEY (id_album, numero)
+);
+CREATE TABLE contiene (
+  id_playlist    INTEGER NOT NULL REFERENCES playlist(id_playlist) ON DELETE CASCADE,
+  id_album       INTEGER NOT NULL,
+  numero         INTEGER NOT NULL,
+  posizione      INTEGER NOT NULL CHECK (posizione >= 1),
+  data_aggiunta  TEXT NOT NULL,
+  PRIMARY KEY (id_playlist, id_album, numero),
+  UNIQUE (id_playlist, posizione),
+  FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero) ON DELETE CASCADE
+);
+CREATE TABLE ascolta (
+  id_utente       INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
+  id_album        INTEGER NOT NULL,
+  numero          INTEGER NOT NULL,
+  n_ascolti       INTEGER NOT NULL DEFAULT 1 CHECK (n_ascolti >= 1),
+  ultimo_ascolto  TEXT NOT NULL,
+  mi_piace        INTEGER NOT NULL DEFAULT 0 CHECK (mi_piace IN (0, 1)),
+  PRIMARY KEY (id_utente, id_album, numero),
+  FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero) ON DELETE CASCADE
+);`} />
+    ),
+    note: 'Le due relazioni N:N con attributi diventano tabelle con chiave composta e chiave esterna composta verso brano. Le tabelle di partenza sono ridotte per non allungare l\'esercizio: il DDL completo è nel file suonami-sqlite.sql.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 6: Verificare con sqlite_master',
+    contenuto: () => (
+      <SqlExercise n={6} id="s03-es6" maxRows={6}
+        text="Con il catalogo controlla il lavoro: elenca nome e tabella degli indici creati a mano in Suonami, cioè quelli il cui nome comincia per idx_, in ordine di nome."
+        hints={['Gli indici si trovano in sqlite_master con type = \'index\'.', 'La colonna tbl_name dice a quale tabella appartiene l\'indice.', 'Per il nome si usa LIKE \'idx_%\'.']}
+        db="suonami"
+        solution={`SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name;`} />
+    ),
+    note: 'Gli indici creati a mano sono tre: idx_album_artista, idx_ascolta_brano e idx_brano_genere. Quelli automatici dei vincoli UNIQUE e delle chiavi primarie hanno nomi che cominciano con sqlite_autoindex. Il LIKE si approfondisce nella lezione sulle interrogazioni.' },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>UNIQUE, CHECK e FOREIGN KEY fanno rispettare le regole del database, non quelle dell'applicazione.</li>
+          <li>Le azioni referenziali decidono che cosa succede alle righe collegate: RESTRICT, CASCADE, SET NULL.</li>
+          <li>In SQLite le chiavi esterne si attivano con PRAGMA e ALTER TABLE ha dei limiti: per cambiare un vincolo si ricostruisce la tabella.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz della lezione.</p><ActivityBadge href="../quiz/quiz.html?modulo=3" label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">Integrità referenziale.</p><ActivityBadge href={LINK.dbms.modulo(8)} label="Modulo 8" icon="📚" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Dal diagramma allo script.</p><ActivityBadge href="../modulo-04-dal-diagramma-allo-script/slide.html" stesso label="Lezione S04" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: 'Tre punti da ricordare. La lezione successiva parte da uno schema disegnato in Schemio e lo porta in un database funzionante; il DDL di Suonami che si è appena riscritto è quello che Schemio esporta.' },
+];
+
+Deck.mount(slides, { modulo: 'S03', nome: 'DDL: vincoli e modifiche', sottotitolo: 'UNIQUE, CHECK, chiavi esterne, ALTER TABLE e indici', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>

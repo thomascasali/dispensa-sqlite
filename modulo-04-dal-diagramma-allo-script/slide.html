@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dal diagramma allo script · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/er.js"></script>
+<script src="../assets/caso.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+const { Box, Grid, Card, Table, Flow, ActivityBadge, CommandBox } = UI;
+const { SqlRunner, SqlExercise, MySQLDiff, SchemaPanel } = UI;
+const SUONAMI = window.CASO.suonami;
+
+const CODICE_DDL = `PRAGMA foreign_keys = ON;
+
+CREATE TABLE genere (
+  nome          TEXT PRIMARY KEY,
+  descrizione   TEXT,
+  genere_padre  TEXT REFERENCES genere(nome) ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY,
+  nome_arte   TEXT NOT NULL UNIQUE,
+  paese       TEXT NOT NULL DEFAULT 'IT' CHECK (length(paese) = 2)
+);`;
+
+const CODICE_MYSQL_GENERE = `CREATE TABLE genere (
+  nome          VARCHAR(40) PRIMARY KEY,
+  descrizione   VARCHAR(200),
+  genere_padre  VARCHAR(40),
+  FOREIGN KEY (genere_padre) REFERENCES genere(nome)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE artista (
+  id_artista  INT AUTO_INCREMENT PRIMARY KEY,
+  nome_arte   VARCHAR(80) NOT NULL UNIQUE,
+  paese       CHAR(2) NOT NULL DEFAULT 'IT'
+) ENGINE=InnoDB;`;
+const CODICE_SQLITE_GENERE = `CREATE TABLE genere (
+  nome          TEXT PRIMARY KEY,
+  descrizione   TEXT,
+  genere_padre  TEXT REFERENCES genere(nome)
+    ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY,
+  nome_arte   TEXT NOT NULL UNIQUE,
+  paese       TEXT NOT NULL DEFAULT 'IT'
+    CHECK (length(paese) = 2)
+);`;
+
+const SCRIPT_MINI = `-- Due tabelle prese dallo script esportato, poi qualche riga di dati
+CREATE TABLE genere (
+  nome          TEXT PRIMARY KEY,
+  descrizione   TEXT,
+  genere_padre  TEXT REFERENCES genere(nome) ON DELETE SET NULL ON UPDATE CASCADE
+);
+INSERT INTO genere (nome, descrizione, genere_padre) VALUES
+  ('Rock', 'Chitarre elettriche, basso e batteria', NULL),
+  ('Punk rock', 'Rock veloce e diretto', 'Rock'),
+  ('Pop punk', 'Punk con melodie pop', 'Punk rock');
+SELECT * FROM genere;`;
+
+const SCRIPT_ORDINE = `CREATE TABLE album (
+  id_album    INTEGER PRIMARY KEY,
+  titolo      TEXT NOT NULL,
+  id_artista  INTEGER NOT NULL REFERENCES artista(id_artista)
+);
+INSERT INTO album VALUES (1, 'Venti contrari', 1);
+CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY,
+  nome_arte   TEXT NOT NULL
+);
+INSERT INTO artista VALUES (1, 'Lara Vento');`;
+
+const SCRIPT_FK_OFF = `PRAGMA foreign_keys = OFF;
+INSERT INTO album (titolo, anno, tipo, id_artista)
+VALUES ('Fantasma', 2026, 'album', 999);
+PRAGMA foreign_keys = ON;
+PRAGMA foreign_key_check;`;
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'Dal diagramma allo script',
+    sottotitolo: 'Un diagramma E/R disegnato in Schemio diventa un database SQLite che risponde alle query.',
+    note: ['Questo modulo fa da ponte tra la progettazione, studiata nella dispensa di basi di dati, e la pratica con SQL.',
+           'Parte dal diagramma di Suonami e arriva a un database vero, eseguito qui nel browser.'] },
+
+  { sezione: 'Il percorso', titolo: 'Le cinque tappe, dal testo alla query',
+    contenuto: () => (
+      <div className="stack-lg">
+        <Flow steps={[
+          { icon: '1', label: 'E/R', sub: 'schema concettuale', color: 'var(--info)' },
+          { icon: '2', label: 'Logico', sub: 'tabelle, chiavi', color: 'var(--accent)' },
+          { icon: '3', label: 'DDL', sub: 'CREATE TABLE', color: 'var(--success)' },
+          { icon: '4', label: 'Dati', sub: 'INSERT', color: 'var(--purple)' },
+          { icon: '5', label: 'Query', sub: 'SELECT', color: 'var(--warn)' },
+        ]} />
+        <p>Le prime due tappe stanno nella dispensa di basi di dati. Qui si parte dalla terza: lo script SQL che Schemio produce dal diagramma.</p>
+        <div className="row">
+          <ActivityBadge href={LINK.dbms.modulo(7)} label="DBMS 7: progettazione concettuale" icon="🧩" />
+          <ActivityBadge href={LINK.dbms.modulo(8)} label="DBMS 8: il modello relazionale" icon="📐" />
+          <ActivityBadge href={LINK.dbms.modulo(10)} label="DBMS 10: dal modello E/R alle tabelle" icon="🗂️" />
+          <ActivityBadge href={LINK.dbms.modulo(13)} label="DBMS 13: progettazione fisica" icon="💾" />
+        </div>
+      </div>
+    ),
+    note: ['Ripasso rapido del percorso di progetto. Le tappe 1 e 2 si fanno sulla carta o in Schemio; la tappa 3 è l\'ingresso di questa dispensa.',
+           'I tre collegamenti portano ai moduli della dispensa DBMS che spiegano il perché di ogni passaggio.'] },
+
+  { sezione: 'Schemio', titolo: 'Aprire Suonami in Schemio',
+    contenuto: () => (
+      <div className="stack-lg">
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>1. Apri</h3><p className="small">Il progetto di esempio Suonami si carica dal pulsante qui sotto.</p></Card>
+          <Card tone="info"><h3>2. Guarda</h3><p className="small">Il diagramma E/R, poi lo schema logico che Schemio ricava da solo.</p></Card>
+          <Card tone="success"><h3>3. Esporta</h3><p className="small">Dal menu di esportazione scegli SQL e il dialetto: SQLite o MySQL.</p></Card>
+        </Grid>
+        <div className="row"><ActivityBadge href={LINK.schemio.suonami} label="Apri Suonami in Schemio" icon="🧩" /></div>
+        <Box type="info" title="Schemio è in costruzione">
+          Se la pagina non risponde, nulla si ferma: lo script che Schemio esporta è già pronto in questa dispensa e lo useremo nelle prossime slide.
+        </Box>
+      </div>
+    ),
+    note: ['Schemio è l\'editor di diagrammi E/R che accompagna la dispensa. Il progetto di esempio contiene lo schema concettuale, quello logico e gli script SQL di Suonami.',
+           'Durante la lezione conviene aprire Schemio in un\'altra scheda e tornare qui per eseguire lo script.'] },
+
+  { sezione: 'Schema E/R', titolo: 'Lo schema E/R di Suonami',
+    contenuto: () => (
+      <ER model={SUONAMI.concettuale} caption="Suonami: lo stesso file .schemio.json aperto in Schemio" height={430}
+        steps={[
+          ['artista', 'artista.*', 'album', 'album.*', 'pubblica', 'brano', 'brano.*', 'comprende', 'genere', 'genere.*', 'appartiene', 'sottogenere_di'],
+          ['solista', 'solista.*', 'gruppo', 'gruppo.*', 'g_artista', 'membro_di', 'membro_di.*'],
+          ['utente', 'utente.*', 'segue', 'segue.*', 'playlist', 'playlist.*', 'crea', 'contiene', 'contiene.*', 'ascolta', 'ascolta.*'],
+        ]} />
+    ),
+    note: ['Il diagramma si legge a zone: catalogo musicale, artisti e gruppi, utenti e ascolti. Con la freccia destra si rivela una zona alla volta.',
+           'È lo stesso file che Schemio apre: il componente delle slide legge la parte concettuale del formato di scambio.'] },
+
+  { sezione: 'Schema logico', titolo: 'Lo schema logico generato',
+    contenuto: () => (
+      <div className="stack">
+        <Rel tables={SUONAMI.logico.tabelle} />
+        <p className="small muted">Sottolineato: chiave primaria. Corsivo: chiave esterna. Le frecce vanno dalla chiave esterna alla tabella riferita.</p>
+      </div>
+    ),
+    note: ['Dodici tabelle: tre vengono dalla generalizzazione di ARTISTA, due dalle relazioni N:N con attributi, una dalla ricorsiva SEGUE.',
+           'Si confronti con lo schema fatto a mano nel modulo 10 della dispensa DBMS: deve coincidere. Se non coincide, uno dei due ha un errore.'] },
+
+  { sezione: 'Esportare il DDL', titolo: 'Com\'è fatto lo script esportato',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="vuoto" title="suonami-sqlite.sql (estratto)" id="s04-anatomia" sql={CODICE_DDL} readOnly />
+        <Grid cols={3} stretch>
+          <Box type="info" title="Entità, tabella">GENERE e ARTISTA diventano due CREATE TABLE.</Box>
+          <Box type="info" title="Opzionale, nullo">La descrizione (0,1) è una colonna senza NOT NULL; l&apos;attributo unico diventa UNIQUE.</Box>
+          <Box type="info" title="Ricorsiva, FK">SOTTOGENERE_DI è una chiave esterna verso la stessa tabella.</Box>
+        </Grid>
+      </div>
+    ),
+    note: ['Si legge lo script costrutto per costrutto: ogni elemento del diagramma ha un posto preciso nel CREATE TABLE. Si può eseguire, ma il testo è bloccato: serve solo a leggere.',
+           'Le tabelle sono scritte nell\'ordine giusto: prima quelle a cui altre fanno riferimento. Lo vedremo tra poco, quando l\'ordine sbagliato dà errore.'] },
+
+  { sezione: 'Esportare il DDL', titolo: 'SQLite e MySQL: che cosa cambia nel file',
+    contenuto: () => (
+      <div className="stack">
+        <Table head={['Punto', 'SQLite', 'MySQL']} rows={[
+          ['Chiave numerata', 'INTEGER PRIMARY KEY', 'INT AUTO_INCREMENT PRIMARY KEY'],
+          ['Testo', 'TEXT', 'VARCHAR(n); la PK testuale vuole la lunghezza'],
+          ['Date', 'TEXT \'AAAA-MM-GG\'', 'DATE, DATETIME'],
+          ['Sì/no', 'INTEGER con CHECK (x IN (0,1))', 'BOOLEAN'],
+          ['Valori fissi', 'CHECK (tipo IN (...))', 'ENUM(...) o CHECK'],
+          ['Chiavi esterne', 'PRAGMA foreign_keys = ON', 'sempre attive con InnoDB'],
+          ['Database', 'un file', 'CREATE DATABASE e USE'],
+        ]} />
+        <Box type="info" title="Differenze MySQL">Nelle slide, il riquadro con questa icona mostra la versione MySQL accanto a quella SQLite.</Box>
+      </div>
+    ),
+    note: ['Schemio esporta lo stesso schema in due dialetti. Il diagramma è uno solo, i dialetti sono due modi di scrivere il database.',
+           'Per l\'esame conviene saper scrivere SQL standard e dire a voce quale parte cambia nel DBMS usato in aula.'] },
+
+  { sezione: 'Esportare il DDL', titolo: 'Le stesse due tabelle nei due dialetti',
+    contenuto: () => (
+      <MySQLDiff sqlite={CODICE_SQLITE_GENERE} mysql={CODICE_MYSQL_GENERE}
+        note="In MySQL la chiave testuale ha una lunghezza, l'autoincremento si scrive AUTO_INCREMENT e le chiavi esterne si dichiarano a fine tabella. Il controllo sulla lunghezza del paese è assorbito da CHAR(2)." />
+    ),
+    note: ['Confronto riga per riga: la struttura è la stessa, cambiano i tipi e la sintassi dell\'autoincremento.',
+           'Il motore InnoDB è quello che applica le chiavi esterne in MySQL; è il predefinito nelle versioni recenti, ma lo script lo dichiara.'] },
+
+  { sezione: 'Eseguire lo script', titolo: 'Eseguire lo script esportato',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Il database parte vuoto. Premi <strong>Esegui</strong>: le dodici tabelle compaiono nel pannello dello schema.</p>
+        <SqlRunner db="vuoto" title="DDL di Suonami" id="s04-ddl" showSchema sql={SEED.suonami.ddl} />
+      </div>
+    ),
+    note: ['È lo script vero, quello della cartella sql/ della dispensa. Eseguirlo crea dodici tabelle e tre indici.',
+           'Dopo l\'esecuzione si può aprire il pannello Schema e controllare che le chiavi e le frecce corrispondano al diagramma.'] },
+
+  { sezione: 'Dati di esempio', titolo: 'Dati di esempio: INSERT nell\'ordine delle chiavi',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Lo script dei dati ha la stessa forma: prima le tabelle padre, poi quelle figlie. Qui una versione ridotta, con la ricorsiva dei generi.</p>
+        <SqlRunner db="vuoto" title="mini script" id="s04-mini" sql={SCRIPT_MINI} maxRows={4} />
+      </div>
+    ),
+    note: ['Nel genere Rock il padre è NULL; Punk rock ha come padre Rock; Pop punk ha come padre Punk rock. Tre livelli, una sola tabella.',
+           'Se si invertissero le righe, mettendo Pop punk prima di Punk rock, la chiave esterna non troverebbe il padre e l\'inserimento fallirebbe.'] },
+
+  { sezione: 'Dati di esempio', titolo: 'Controllare le chiavi esterne con foreign_key_check',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Se carichi un file con le chiavi esterne spente, le righe orfane entrano lo stesso. <span className="mono">PRAGMA foreign_key_check</span> le trova.</p>
+        <SqlRunner db="suonami" title="righe orfane" id="s04-fkcheck" sql={SCRIPT_FK_OFF} />
+      </div>
+    ),
+    note: ['Il risultato elenca la tabella, la riga (rowid), la tabella riferita e quale chiave esterna è violata. Zero righe vuol dire che il caricamento è pulito.',
+           'È un controllo da fare dopo ogni importazione di dati da un file esterno.'] },
+
+  { sezione: 'Il tuo progetto', titolo: 'Il tuo progetto nel laboratorio',
+    contenuto: () => (
+      <div className="stack-lg">
+        <Grid cols={2} stretch>
+          <Card tone="info">
+            <h3>Da Schemio</h3>
+            <p className="small">Nel menu di Schemio c&apos;è il pulsante «Prova nella dispensa SQL»: il laboratorio riceve il progetto e crea le tabelle.</p>
+          </Card>
+          <Card tone="accent">
+            <h3>Da file</h3>
+            <p className="small">Scarica il file <span className="mono">.sql</span> oppure <span className="mono">.schemio.json</span> e caricalo nel laboratorio con il selettore di file.</p>
+          </Card>
+        </Grid>
+        <div className="row">
+          <ActivityBadge href="../laboratorio/index.html" stesso label="Apri il laboratorio SQL" icon="🧪" />
+          <a className="btn small" href="../sql/suonami-sqlite.sql" download>Scarica suonami-sqlite.sql</a>
+          <a className="btn small" href="../sql/suonami-mysql.sql" download>Scarica suonami-mysql.sql</a>
+        </div>
+      </div>
+    ),
+    note: ['Il laboratorio è una pagina a parte: editor libero, scelta del database e caricamento dei file. Accetta anche il progetto esportato da Schemio.',
+           'I due file scaricabili sono gli stessi script usati nelle slide.'] },
+
+  { sezione: 'Errori tipici', titolo: 'Errori tipici negli script',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="vuoto" title="ordine sbagliato" id="s04-ordine" sql={SCRIPT_ORDINE} showSchema={false} />
+        <Grid cols={3} stretch>
+          <Box type="danger" title="Ordine delle CREATE">SQLite accetta una chiave esterna verso una tabella che non esiste ancora; l&apos;errore arriva alla prima INSERT.</Box>
+          <Box type="warn" title="Chiave riferita non unica">La colonna riferita deve essere chiave primaria o UNIQUE, altrimenti: foreign key mismatch.</Box>
+          <Box type="warn" title="Tipi diversi">Intero contro testo: SQLite non avvisa e i confronti non trovano nulla. MySQL rifiuta la tabella.</Box>
+        </Grid>
+      </div>
+    ),
+    note: ['Si esegue lo script: la INSERT su album fallisce con «no such table: main.artista», perché a quel punto artista non è stata ancora creata.',
+           'La correzione è mettere le CREATE e le INSERT nell\'ordine delle dipendenze: prima artista, poi album. Chi parte dal diagramma di Schemio trova l\'ordine già giusto.'] },
+
+  { sezione: 'MySQL', titolo: 'Eseguirlo in MySQL',
+    contenuto: () => (
+      <div className="stack">
+        <CommandBox label="Crea database e tabelle" cmd="mysql -u root -p < suonami-mysql.sql" />
+        <CommandBox label="Carica i dati" cmd="mysql -u root -p suonami < dati.sql" />
+        <CommandBox label="Controlla" cmd={'mysql -u root -p suonami -e "SELECT count(*) FROM brano;"'} />
+        <Box type="info" title="Con phpMyAdmin">Scheda <strong>Importa</strong>, scegli il file <span className="mono">suonami-mysql.sql</span> e poi <span className="mono">dati.sql</span> dentro il database <span className="mono">suonami</span>.</Box>
+        <p className="small muted">Risultato atteso: 42 brani, come nella versione SQLite. Cambia solo il modo di aprire il database.</p>
+      </div>
+    ),
+    note: ['Per chi usa XAMPP in laboratorio. Il file suonami-mysql.sql comincia con DROP DATABASE e CREATE DATABASE: va eseguito su un server di prova, mai su dati veri.',
+           'Il risultato atteso di count(*) su brano è 42, come nella versione SQLite.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1: una nuova entità, CONCERTO',
+    contenuto: () => (
+      <SqlExercise n={1} id="s04-e1" db="suonami"
+        text="In Schemio hai aggiunto CONCERTO(id_concerto, data, luogo) collegato ad ARTISTA: ogni concerto ha un artista. Scrivi la tabella concerto: chiave numerica id_concerto; data e luogo di testo obbligatori; id_artista obbligatorio, chiave esterna verso artista."
+        hints={['La chiave numerata in SQLite si scrive INTEGER PRIMARY KEY.', 'La chiave esterna può stare sulla riga: id_artista INTEGER NOT NULL REFERENCES artista(id_artista).']}
+        solution={`CREATE TABLE concerto (
+  id_concerto  INTEGER PRIMARY KEY,
+  data         TEXT NOT NULL,
+  luogo        TEXT NOT NULL,
+  id_artista   INTEGER NOT NULL REFERENCES artista(id_artista)
+);`} />
+    ),
+    note: ['Passaggio dal diagramma modificato alla tabella: l\'entità diventa tabella, la relazione 1:N diventa una chiave esterna dal lato N.',
+           'Chi ha Schemio aperto può riesportare e confrontare il proprio script con la soluzione.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2: i partecipanti ai concerti',
+    contenuto: () => (
+      <SqlExercise n={2} id="s04-e2" db="suonami"
+        text="Gli utenti partecipano ai concerti (N:N, con il posto occupato). La tabella concerto è già scritta. Aggiungi la tabella partecipa: id_utente e id_concerto (chiavi esterne, insieme formano la chiave primaria) e posto, testo facoltativo."
+        sql={`CREATE TABLE concerto (
+  id_concerto  INTEGER PRIMARY KEY,
+  data         TEXT NOT NULL,
+  luogo        TEXT NOT NULL,
+  id_artista   INTEGER NOT NULL REFERENCES artista(id_artista)
+);
+-- scrivi qui la tabella partecipa
+`}
+        hints={['Una N:N con attributi diventa una tabella con due chiavi esterne e il loro insieme come chiave primaria.', 'PRIMARY KEY (id_utente, id_concerto) si scrive in fondo alla tabella.']}
+        solution={`CREATE TABLE concerto (
+  id_concerto  INTEGER PRIMARY KEY,
+  data         TEXT NOT NULL,
+  luogo        TEXT NOT NULL,
+  id_artista   INTEGER NOT NULL REFERENCES artista(id_artista)
+);
+CREATE TABLE partecipa (
+  id_utente    INTEGER NOT NULL REFERENCES utente(id_utente),
+  id_concerto  INTEGER NOT NULL REFERENCES concerto(id_concerto),
+  posto        TEXT,
+  PRIMARY KEY (id_utente, id_concerto)
+);`} />
+    ),
+    note: ['È la stessa traduzione già vista per CONTIENE e ASCOLTA: la N:N con attributi diventa una tabella di collegamento.',
+           'Il punto di attenzione è che concerto va creata prima di partecipa.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3: rimettere in ordine uno script',
+    contenuto: () => (
+      <SqlExercise n={3} id="s04-e3"
+        text="Lo script crea e riempie album e artista, ma nell'ordine sbagliato. Riordinalo perché giri senza errori: alla fine devono esserci le due tabelle e una riga in ciascuna."
+        sql={`CREATE TABLE album (
+  id_album    INTEGER PRIMARY KEY,
+  titolo      TEXT NOT NULL,
+  id_artista  INTEGER NOT NULL REFERENCES artista(id_artista)
+);
+CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY,
+  nome_arte   TEXT NOT NULL
+);
+INSERT INTO album VALUES (1, 'Venti contrari', 1);
+INSERT INTO artista VALUES (1, 'Lara Vento');`}
+        hints={['Quale tabella contiene la chiave riferita? Va creata e riempita per prima.']}
+        db="vuoto"
+        solution={`CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY,
+  nome_arte   TEXT NOT NULL
+);
+CREATE TABLE album (
+  id_album    INTEGER PRIMARY KEY,
+  titolo      TEXT NOT NULL,
+  id_artista  INTEGER NOT NULL REFERENCES artista(id_artista)
+);
+INSERT INTO artista VALUES (1, 'Lara Vento');
+INSERT INTO album VALUES (1, 'Venti contrari', 1);`} />
+    ),
+    note: ['Qui l\'errore compare alla prima INSERT: la riga di album punta a un artista che non c\'è ancora. Basta scambiare le due INSERT; conviene sistemare anche le CREATE, per abitudine.',
+           'Regola da ricordare: si va dalle tabelle indipendenti a quelle che dipendono da altre.'] },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>Il diagramma E/R di Schemio si esporta come script DDL in SQLite o in MySQL.</li>
+          <li>L&apos;ordine conta: prima le tabelle riferite, poi quelle che le riferiscono.</li>
+          <li><span className="mono">PRAGMA foreign_key_check</span> trova le righe orfane dopo un caricamento.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz del modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=4" stesso label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">La parte sul DDL fisico.</p><ActivityBadge href={LINK.dbms.modulo(13)} label="DBMS 13" icon="📘" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Inserire, modificare, cancellare.</p><ActivityBadge href="../modulo-05-dml/slide.html" stesso label="Modulo S05" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['Tre punti da portarsi a casa e tre collegamenti: quiz, modulo di teoria sulla progettazione fisica, modulo successivo.',
+           'Il prossimo modulo lavora sui dati già dentro le tabelle: INSERT, UPDATE e DELETE.'] },
+];
+
+Deck.mount(slides, { modulo: 'S04', nome: 'Dal diagramma allo script', sottotitolo: 'Da Schemio a un database che funziona', corso: 'sql', indice: '../index.html' });
+
+</script>
+</body>
+</html>

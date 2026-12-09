@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modello di modulo · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/er.js"></script>
+<script src="../assets/caso.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+<!-- Ordine obbligato: deck.js ridefinisce window.UI, quindi sqlrunner.js va DOPO deck.js e DOPO i seed db/<nome>.js che usa.
+     er.js e caso.js servono solo se il modulo disegna E/R o schemi logici; db/biblioteca.js, torneo.js, carpooling.js solo se il modulo li usa.
+     Se il modulo ha stili propri, vanno in un <style> qui sotto: usare solo i token di style.css. -->
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+/* Modello di modulo e vetrina dei componenti della dispensa SQL: ogni componente di window.UI compare almeno una volta,
+   compresi quelli dell'esecutore (SqlRunner, SchemaPanel, MySQLDiff, SqlExercise).
+   Per un modulo nuovo: copiare questo file in modulo-NN-slug/slide.html, cambiare i percorsi
+   (assets e scripts restano ../) e sostituire le slide. Ogni slide ha le note per chi parla.
+   Regole per le slide SQL: tutto l'SQL è eseguibile (SqlRunner); Code solo per comandi di shell;
+   le differenze di dialetto stanno in MySQLDiff; ogni esercizio ha la sua solution;
+   nelle solution i valori vanno tra apici o backtick senza ${...} (li legge tests/sql.test.js). */
+const { useState } = React;
+const { Box, Glow, Chip, Grid, Card, Btn, Field, Kbd, Table, Flow, CompareTwo, ActivityBadge, Steps, Code,
+        Quiz, CommandBox, Esercizio, DataTable, Dict, FD, Algebra, Traccia,
+        SqlRunner, SchemaPanel, MySQLDiff, SqlExercise, ER, Rel } = UI;
+
+const SESSIONE_SHELL = `$ sqlite3 suonami.db
+sqlite> .read suonami-sqlite.sql
+sqlite> .tables
+sqlite> SELECT count(*) FROM brano;
+sqlite> .quit`;
+const SPIEGA_SHELL = [
+  'Il prompt della shell: si lancia sqlite3 con il nome del file; se non esiste viene creato.',
+  'Il comando .read esegue uno script SQL: i comandi che cominciano con il punto sono del programma, non SQL.',
+  '.tables elenca le tabelle del database.',
+  'Una query normale, chiusa dal punto e virgola.',
+  '.quit chiude il programma.',
+];
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'Modello di modulo',
+    sottotitolo: 'Vetrina dei componenti comuni della dispensa: ogni modulo parte da questo file.',
+    note: ['Questa pagina non compare nell\'indice: serve a chi scrive un modulo e a chi controlla i componenti.',
+           'Tasti utili: frecce per scorrere, N per queste note, I per l\'elenco delle slide, F per lo schermo intero.'] },
+
+  { sezione: 'Riquadri', titolo: 'Riquadri, etichette e rilievo',
+    contenuto: () => (
+      <div className="stack">
+        <Glow><p>Una definizione importante si mette in evidenza: <span className="hl">dato</span> e <span className="hl">informazione</span> non sono la stessa cosa.</p></Glow>
+        <Grid cols={2}>
+          <Box type="info" title="Definizione">Il tipo del riquadro si legge dal simbolo oltre che dal colore.</Box>
+          <Box type="warn" title="Attenzione">Un attributo non è un'entità.</Box>
+          <Box type="danger" title="Errore tipico">Cardinalità scritta sul lato sbagliato.</Box>
+          <Box type="tip" title="Suggerimento">Leggi la cardinalità a voce, frase per frase.</Box>
+        </Grid>
+        <Box type="success" title="Corretto">Ogni brano appartiene a un solo album.</Box>
+        <div className="row"><Chip>entità</Chip><Chip color="info">relazione</Chip><Chip color="success">identificatore</Chip><Chip color="warn">opzionale</Chip><Chip color="danger">errore</Chip><Chip color="purple">generalizzazione</Chip></div>
+      </div>
+    ),
+    note: 'Riquadri e chip del tema. Il tipo del riquadro è dato dal colore e dal simbolo accanto al titolo. Testi sempre brevi: se un riquadro supera tre righe, conviene dividere la slide.' },
+
+  { sezione: 'Layout', titolo: 'Schede, pulsanti, campi e tasti',
+    contenuto: () => {
+      const [v, setV] = useState('giulia_b');
+      return (
+        <div className="stack">
+          <Grid cols={3} stretch>
+            <Card tone="accent"><h3>Scheda</h3><p className="small">Bordo superiore in ambra.</p></Card>
+            <Card tone="info"><h3>Scheda info</h3><p className="small">Bordo superiore azzurro.</p></Card>
+            <Card tone="success" light><h3>Scheda chiara</h3><p className="small">Sfondo più chiaro.</p></Card>
+          </Grid>
+          <div className="row">
+            <Btn variant="primary">Primario</Btn><Btn variant="info">Info</Btn><Btn variant="success">Successo</Btn>
+            <Btn variant="danger">Pericolo</Btn><Btn variant="ghost">Secondario</Btn><Btn small>Piccolo</Btn>
+          </div>
+          <Field label="Username" htmlFor="m-user"><input id="m-user" className="input mono" value={v} onChange={e => setV(e.target.value)} /></Field>
+          <p className="small muted">Avanti con <Kbd>→</Kbd> o <Kbd>Spazio</Kbd>, note con <Kbd>N</Kbd>, elenco con <Kbd>I</Kbd>.</p>
+        </div>
+      );
+    },
+    note: 'Schede, pulsanti e campo di testo. I pulsanti hanno altezza minima di 44 px e vanno a capo su schermi stretti. Le frecce non cambiano slide mentre si scrive in un campo.' },
+
+  { sezione: 'Tabelle', titolo: 'Tabelle, dipendenze e dizionario dei dati',
+    contenuto: () => (
+      <div className="stack">
+        <Table head={['Livello', 'Che cosa vede', 'Esempio']} rows={[
+          ['Esterno', 'Una vista per ogni utente', 'Classifica dei brani'],
+          ['Logico', 'Lo schema relazionale', 'BRANO(id_album, numero, ...)'],
+          ['Interno', 'File e indici', 'idx_ascolta_brano'],
+        ]} hlRow={1} />
+        <p>Una dipendenza funzionale: <FD left={['id_album', 'numero']} right={['titolo', 'durata_sec']} note="La coppia (album, numero) determina titolo e durata." /></p>
+        <Dict rows={[
+          { name: 'id_album', type: 'INTEGER', description: 'Album a cui appartiene il brano', constraints: 'PK, FK verso ALBUM' },
+          { name: 'numero', type: 'INTEGER', description: 'Numero di traccia nell\'album', constraints: 'PK, ≥ 1' },
+          { name: 'durata_sec', type: 'INTEGER', description: 'Durata in secondi', constraints: 'NOT NULL, > 0' },
+        ]} />
+      </div>
+    ),
+    note: 'Tabella generica con riga evidenziata, dipendenza funzionale con la freccia e dizionario dei dati. Il dizionario si usa nel modulo sull\'E/R avanzato per documentare entità e relazioni.' },
+
+  { sezione: 'Istanze', titolo: 'Istanza di una relazione: DataTable',
+    contenuto: () => (
+      <div className="stack">
+        <DataTable caption="GENERE" columns={['nome', 'descrizione', 'genere_padre']} pk={['nome']} fk={['genere_padre']}
+          rows={[['Rock', 'Chitarre elettriche, basso e batteria', null], ['Punk rock', 'Rock veloce e diretto', 'Rock'], ['Pop punk', '', 'Punk rock']]}
+          highlightRows={[1]} highlightCols={['genere_padre']} />
+        <Box type="warn" title="NULL e stringa vuota">
+          Per «Rock» il genere padre è <span className="mono">NULL</span> (non esiste). Per «Pop punk» la descrizione è la stringa vuota <span className="mono">''</span> (esiste, ma è vuota): sono due valori diversi.
+        </Box>
+      </div>
+    ),
+    note: 'La chiave primaria è sottolineata, la chiave esterna in corsivo, il NULL appare in un riquadro tratteggiato per non confonderlo con la stringa vuota. La colonna e la riga evidenziate si scelgono con highlightCols e highlightRows.' },
+
+  { sezione: 'Schemi', titolo: 'Schemi a blocchi: Flow e confronti',
+    contenuto: () => (
+      <div className="stack-lg">
+        <Flow steps={[
+          { icon: '📝', label: 'Requisiti', sub: 'testo della traccia' },
+          { icon: '🧩', label: 'Schema E/R', sub: 'progettazione concettuale', color: 'var(--info)' },
+          { icon: '🗂️', label: 'Schema logico', sub: 'tabelle e chiavi', color: 'var(--accent)' },
+          { icon: '💾', label: 'DDL', sub: 'CREATE TABLE', color: 'var(--success)' },
+        ]} />
+        <CompareTwo
+          left={{ icon: '✅', title: 'SQLite', color: 'var(--success)', points: ['Un solo file', 'Nessun server', 'Ottimo per app e prototipi'] }}
+          right={{ icon: '🖥️', title: 'MySQL', color: 'var(--info)', points: ['Client-server', 'Più utenti insieme', 'Permessi con GRANT'] }} />
+      </div>
+    ),
+    note: 'Flow per le fasi della progettazione e CompareTwo per i confronti a due colonne. Su smartphone i blocchi vanno a capo e le colonne diventano una sola.' },
+
+  { sezione: 'Passi', titolo: 'Passo per passo: Steps',
+    contenuto: () => (
+      <div className="stack">
+        <Steps mode="cumulative" steps={[
+          { title: 'Si legge il testo', content: <p>«Un album contiene uno o più brani»: dalla frase nasce la relazione COMPRENDE.</p> },
+          { title: 'Si fissano le cardinalità', content: <p>ALBUM (1,N) e BRANO (1,1): ogni brano sta in un solo album.</p> },
+          { title: 'Si sceglie l\'identificatore', content: <p>BRANO è identificato da <span className="mono hl">numero</span> e da ALBUM.</p> },
+        ]} />
+      </div>
+    ),
+    note: 'Lo stepper consuma le frecce e lo spazio: finché ci sono passi da mostrare, la slide non cambia. La modalità cumulativa lascia visibili i passi già mostrati.' },
+
+  { sezione: 'Codice', titolo: 'Comandi di shell rivelati riga per riga',
+    contenuto: () => (
+      <Code title="sessione sqlite3" lang="shell" code={SESSIONE_SHELL} reveal explain={SPIEGA_SHELL} />
+    ),
+    note: 'Con la freccia destra si rivela una riga alla volta, con la spiegazione sotto il codice. Code serve a leggere comandi di shell (sqlite3, mysql): tutto l\'SQL delle slide è invece eseguibile con SqlRunner.' },
+
+  { sezione: 'Esecutore', titolo: 'SqlRunner: SQL eseguibile',
+    contenuto: () => (
+      <SqlRunner id="modello-runner" title="conta brani" db="suonami" showSchema
+        sql={"SELECT count(*) AS brani FROM brano;"} />
+    ),
+    note: ['SqlRunner apre un database SQLite in memoria dal seed del caso (qui Suonami) e lo ricrea con Ripristina database. Ctrl+Invio esegue.',
+           'Il pulsante Schema mostra a lato tabelle e colonne, con la chiave primaria sottolineata e le chiavi esterne in corsivo. Con id il testo scritto si conserva tra una visita e l\'altra.'] },
+
+  { sezione: 'Esecutore', titolo: 'SchemaPanel: lo schema a portata di mano',
+    contenuto: () => (
+      <Grid cols={2} stretch>
+        <SchemaPanel db="suonami" />
+        <Box type="info" title="Come si legge">
+          Ogni riga è una tabella con le sue colonne. Per ogni colonna si vedono la <b>chiave primaria</b> (sottolineata) e le <b>chiavi esterne</b> (in corsivo).
+        </Box>
+      </Grid>
+    ),
+    note: 'SchemaPanel mostra tabelle e colonne di un database anche senza un editor. Nelle slide serve per rileggere i nomi prima di scrivere una query.' },
+
+  { sezione: 'Dialetti', titolo: 'MySQLDiff: dove MySQL è diverso',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`CREATE TABLE utente (
+  id_utente INTEGER PRIMARY KEY,
+  username  TEXT NOT NULL UNIQUE
+);`}
+        mysql={`CREATE TABLE utente (
+  id_utente INT AUTO_INCREMENT PRIMARY KEY,
+  username  VARCHAR(40) NOT NULL UNIQUE
+);`}
+        note="In MySQL la chiave automatica si dichiara con AUTO_INCREMENT e il testo ha una lunghezza massima." />
+    ),
+    note: 'MySQLDiff è l\'unico modo ammesso per mostrare le differenze di dialetto: a sinistra SQLite, a destra MySQL, in fondo una riga di spiegazione.' },
+
+  { sezione: 'Esercizi', titolo: 'SqlExercise: consegna, esecutore e soluzione',
+    contenuto: () => (
+      <SqlExercise n={1} id="modello-es1" db="suonami"
+        text="Elenca i titoli dei brani con contenuto esplicito, dal più lungo al più corto."
+        hints={['La colonna esplicito vale 0 oppure 1.', 'Serve un ORDER BY sulla durata, decrescente.']}
+        solution={"SELECT titolo FROM brano WHERE esplicito = 1 ORDER BY durata_sec DESC;"} />
+    ),
+    note: 'L\'esecutore confronta il risultato dello studente con quello della soluzione: l\'ordine conta solo se la soluzione ha un ORDER BY, i nomi delle colonne non contano. La soluzione si apre dal pulsante in fondo.' },
+
+  { sezione: 'Schemi', titolo: 'Il caso Suonami: E/R e schema logico',
+    contenuto: () => (
+      <Grid cols={2} stretch>
+        <ER model={window.CASO.suonami.concettuale} height={300} caption="Schema E/R" />
+        <Rel tables={window.CASO.suonami.logico.tabelle.slice(0, 5)} />
+      </Grid>
+    ),
+    note: 'ER e Rel arrivano da er.js; il modello del caso sta in caso.js (copia di quello della dispensa DBMS). Nelle slide SQL servono solo per richiamare lo schema: i diagrammi si spiegano nella dispensa DBMS.' },
+
+  { sezione: 'Algebra', titolo: 'Algebra relazionale e SQL equivalente',
+    contenuto: () => (
+      <Algebra expr="π titolo, durata_sec ( σ durata_sec > 240 (BRANO) )"
+        result={{ caption: 'Risultato', columns: ['titolo', 'durata_sec'], rows: [['Aquiloni', 248], ['Blue Rimini', 412]] }}
+        sql={'SELECT titolo, durata_sec\nFROM brano\nWHERE durata_sec > 240;'} />
+    ),
+    note: 'Espressione in notazione Unicode (σ selezione, π proiezione, ⋈ join, ∪ unione, − differenza, ρ ridenominazione), risultato come istanza e SQL equivalente a scomparsa. I valori del risultato vanno sempre controllati sui dati di Suonami.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio svolto con suggerimenti',
+    contenuto: () => (
+      <Esercizio title="Chiave di BRANO" text="Nella tabella BRANO il titolo non basta a identificare un brano: due album possono avere una traccia con lo stesso titolo. Quale chiave primaria scegli?"
+        hints={['Quali valori restano uguali per due brani di album diversi?', 'Il numero di traccia vale solo dentro un album.']}
+        steps={[
+          { title: 'Candidati', content: <p>Il solo <span className="mono">numero</span> non basta: ogni album ha una traccia 1.</p> },
+          { title: 'Soluzione', content: <p>La coppia <span className="mono hl">(id_album, numero)</span> identifica ogni brano.</p> },
+        ]} />
+    ),
+    note: 'Esercizio svolto: consegna, suggerimenti uno alla volta e soluzione a passi dietro il pulsante. Solo per esercizi svolti: le sfide non hanno soluzione pubblica.' },
+
+  { sezione: 'Verifica', titolo: 'Domanda di comprensione: Quiz',
+    contenuto: () => (
+      <Quiz question="Quale chiave primaria ha la tabella BRANO di Suonami?"
+        options={['Solo numero', 'Solo titolo', 'La coppia (id_album, numero)', 'durata_sec']} correct={2}
+        explanation="Il numero di traccia è unico solo all'interno dell'album: serve la coppia." />
+    ),
+    note: 'Il feedback è immediato e dice anche perché. Il pulsante «Riprova» permette di rifare la domanda in classe. Le domande dei quiz di modulo stanno invece in quiz/domande-NN.js.' },
+
+  { sezione: 'Materiali', titolo: 'Riquadro da copiare',
+    contenuto: () => (
+      <div className="stack">
+        <CommandBox label="Apri il database in SQLite" cmd="sqlite3 suonami.db" />
+        <CommandBox kind="text" label="Testo da incollare" cmd="Un artista è un solista oppure un gruppo, mai entrambi." />
+        <p className="small muted">Un comando per riquadro; il tasto Copia sta solo su ciò che si incolla così com'è.</p>
+      </div>
+    ),
+    note: 'CommandBox segue lo standard dei materiali didattici: un comando per riquadro, tasto Copia con ripiego se la copia automatica non è consentita.' },
+
+  { sezione: 'Tracce', titolo: 'Traccia ministeriale e attività',
+    contenuto: () => (
+      <div className="stack">
+        <Traccia year={2017} code="I044" title="Piattaforma di car pooling"
+          excerpt="Estratto breve della traccia (segnaposto del modello): il testo vero lo inserisce il modulo che usa la traccia."
+          href="https://www.istruzione.it/" />
+        <div className="row">
+          <ActivityBadge href="../index.html" stesso label="Torna all'indice" icon="🏠" />
+          <ActivityBadge href={LINK.dbms.home} label="Dispensa DBMS" icon="📚" />
+        </div>
+      </div>
+    ),
+    note: 'Traccia con codice, anno e link al PDF ufficiale; ActivityBadge per rimandare ad altre pagine. Nel modello il link è un segnaposto: i moduli veri usano l\'indirizzo del PDF verificato.' },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>Ogni modulo ha una copertina, da 8 a 16 slide e un riepilogo.</li>
+          <li>Ogni slide ha le note per chi parla.</li>
+          <li>I colori e i componenti vengono solo da <code>style.css</code> e <code>deck.js</code>.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz del modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=1" label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">La teoria corrispondente.</p><ActivityBadge href={LINK.dbms.modulo(10)} label="Modulo 10" icon="📚" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Il modulo successivo.</p><ActivityBadge href="../modulo-02-ddl-tabelle/slide.html" stesso label="Lezione S02" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: 'Ultima slide di ogni modulo: tre punti da ricordare e tre collegamenti (quiz del modulo, parte corrispondente dell\'altra dispensa, modulo successivo). I link tra le dispense passano da assets/link.js.' },
+];
+
+Deck.mount(slides, { nome: 'Vetrina dei componenti', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>

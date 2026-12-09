@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JOIN · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef } = React;
+const { Box, Grid, Card, Btn, Table, DataTable, ActivityBadge } = UI;
+const { SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+/* ---------- Visualizzazioni: dati ridotti di Suonami, scelti per mostrare anche i casi senza corrispondenza ---------- */
+const ALBUM = { columns: ['id_album', 'titolo', 'id_artista'], pk: ['id_album'], fk: ['id_artista'],
+  rows: [[1, 'Venti contrari', 1], [8, 'Fari', 17], [9, 'Laguna al neon', 18]] };
+const ARTISTA = { columns: ['id_artista', 'nome_arte'], pk: ['id_artista'],
+  rows: [[1, 'Lara Vento'], [8, 'Tommi Faro'], [17, 'I Fari Spenti'], [18, 'Neon Lagoon']] };
+
+/* Abbinamento riga per riga. tipo 'inner': si parte da ALBUM e si cerca l'artista. tipo 'left': si parte da ARTISTA
+   e si cerca l'album; l'artista senza album resta con NULL. */
+function JoinViz({ tipo }) {
+  const inner = tipo === 'inner';
+  const sx = inner ? ALBUM : ARTISTA, dx = inner ? ARTISTA : ALBUM;
+  const kS = inner ? 2 : 0, kD = inner ? 0 : 2;
+  const [k, setK] = useState(0);
+  const n = sx.rows.length;
+  const ref = useRef({});
+  ref.current.avanti = () => { if (k >= n) return false; setK(k + 1); return true; };
+  ref.current.indietro = () => { if (k <= 0) return false; setK(k - 1); return true; };
+  Deck.usaPassi(ref.current);
+
+  const risultato = [];
+  for (let i = 0; i < k; i++) {
+    const m = dx.rows.filter(r => r[kD] === sx.rows[i][kS]);
+    if (inner) m.forEach(r => risultato.push([sx.rows[i][1], r[1]]));
+    else if (m.length) m.forEach(r => risultato.push([sx.rows[i][1], r[1]]));
+    else risultato.push([sx.rows[i][1], null]);
+  }
+  const corr = k > 0 ? dx.rows.map((r, j) => [r, j]).filter(([r]) => r[kD] === sx.rows[k - 1][kS]).map(([, j]) => j) : [];
+  let frase;
+  if (k === 0) frase = 'Si legge la tabella di sinistra una riga alla volta e per ognuna si cerca la riga di destra con lo stesso valore della chiave.';
+  else if (corr.length) frase = (inner ? 'L\'album «' : 'L\'artista «') + sx.rows[k - 1][1] + '» ha la chiave ' + sx.rows[k - 1][kS] + ': nella tabella di destra c\'è una riga uguale, e la riga di risultato nasce dall\'unione delle due.';
+  else frase = 'L\'artista «' + sx.rows[k - 1][1] + '» ha la chiave ' + sx.rows[k - 1][kS] + ': a destra nessun album la usa. Il LEFT JOIN tiene comunque la riga e riempie le colonne di destra con NULL.';
+  const nonUsati = inner && k === n ? ' Alla fine l\'artista «Tommi Faro» non è comparso: nessun album lo cita, e l\'INNER JOIN scarta le righe senza corrispondenza.' : '';
+
+  return (
+    <div className="stack">
+      <Grid cols={2}>
+        <DataTable caption={inner ? 'album (sinistra)' : 'artista (sinistra)'} columns={sx.columns} rows={sx.rows} pk={sx.pk} fk={sx.fk} highlightRows={k > 0 ? [k - 1] : []} legend={false} />
+        <DataTable caption={inner ? 'artista (destra)' : 'album (destra)'} columns={dx.columns} rows={dx.rows} pk={dx.pk} fk={dx.fk} highlightRows={corr} legend={false} />
+      </Grid>
+      <p className="small" aria-live="polite">{frase}{nonUsati}</p>
+      <DataTable caption="risultato" columns={inner ? ['titolo', 'nome_arte'] : ['nome_arte', 'titolo']} rows={risultato.length ? risultato : [['…', '…']]} />
+      <div className="row">
+        <Btn small onClick={() => setK(Math.max(0, k - 1))} disabled={k === 0}>← Indietro</Btn>
+        <Btn small variant="primary" onClick={() => setK(Math.min(n, k + 1))} disabled={k === n}>Riga successiva →</Btn>
+        {k > 0 ? <Btn small variant="ghost" onClick={() => setK(0)}>↺ Da capo</Btn> : null}
+        <span className="mono small muted">{k} / {n}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Diagrammi di Venn dei quattro join (SVG con i token del tema) ---------- */
+function Venn({ tipo }) {
+  const id = 'venn-' + tipo;
+  const pieno = { fill: 'var(--accent)', fillOpacity: 0.6 };
+  const linea = { fill: 'none', stroke: 'var(--text-dim)', strokeWidth: 2 };
+  return (
+    <svg viewBox="0 0 120 70" role="img" aria-label={'Insieme di righe restituite dal ' + tipo.toUpperCase() + ' JOIN'} style={{ width: '100%', maxWidth: 170, height: 'auto' }}>
+      <defs><clipPath id={id}><circle cx="45" cy="35" r="26" /></clipPath></defs>
+      {(tipo === 'left' || tipo === 'full') && <circle cx="45" cy="35" r="26" {...pieno} />}
+      {(tipo === 'right' || tipo === 'full') && <circle cx="75" cy="35" r="26" {...pieno} />}
+      {tipo === 'inner' && <circle cx="75" cy="35" r="26" clipPath={'url(#' + id + ')'} {...pieno} />}
+      <circle cx="45" cy="35" r="26" {...linea} />
+      <circle cx="75" cy="35" r="26" {...linea} />
+    </svg>
+  );
+}
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'JOIN: collegare le tabelle',
+    sottotitolo: 'Dalla chiave esterna alla riga collegata: INNER, LEFT, self-join e i loro trabocchetti.',
+    note: ['Fin qui una query leggeva una tabella sola. Ma il diagramma E/R aveva dodici tabelle collegate da chiavi esterne: il JOIN è il modo di usarle.',
+           'Questo è il modulo più importante per la seconda prova: quasi ogni query di una traccia d\'esame contiene un join.'] },
+
+  { sezione: 'Perché', titolo: 'Perché servono i join',
+    contenuto: () => (
+      <div className="stack">
+        <Grid cols={2}>
+          <DataTable caption="album" columns={['id_album', 'titolo', 'id_artista']} pk={['id_album']} fk={['id_artista']} highlightRows={[1]}
+            rows={[[1, 'Venti contrari', 1], [8, 'Fari', 17], [9, 'Laguna al neon', 18]]} />
+          <DataTable caption="artista" columns={['id_artista', 'nome_arte']} pk={['id_artista']} highlightRows={[2]}
+            rows={[[1, 'Lara Vento'], [17, 'I Fari Spenti'], [18, 'Neon Lagoon']]} />
+        </Grid>
+        <p>Nella tabella album l&apos;artista è solo un numero. Per sapere <em>chi</em> è l&apos;artista 17 bisogna andare a cercarlo nella tabella artista: è ciò che fa il JOIN, per tutte le righe insieme.</p>
+        <Box type="info" title="Nell'algebra relazionale">È il join naturale ⋈ del modulo 12 di basi di dati: tabelle collegate dai valori delle chiavi.</Box>
+      </div>
+    ),
+    note: ['Il normalizzare i dati in tabelle separate evita le ripetizioni, ma costringe a ricomporli quando serve. Il JOIN ricompone.',
+           'La riga evidenziata di album e quella di artista sono le due che si «incontrano» perché hanno la stessa chiave: 17.'] },
+
+  { sezione: 'INNER JOIN', titolo: 'INNER JOIN: album con il nome dell\'artista',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Dopo JOIN si scrive la tabella da collegare, dopo ON la condizione che dice quali righe vanno insieme: la chiave esterna uguale alla chiave primaria.</p>
+        <SqlRunner db="suonami" title="INNER JOIN" id="s07-inner" maxRows={5} sql={`SELECT album.titolo, album.anno, artista.nome_arte
+FROM album
+JOIN artista ON album.id_artista = artista.id_artista
+ORDER BY album.anno DESC;`} />
+        <p className="small muted">JOIN da solo vuol dire INNER JOIN: restano solo le righe che hanno una corrispondenza da entrambe le parti.</p>
+      </div>
+    ),
+    note: ['Il risultato ha venti righe, una per album, ognuna con il nome d\'arte al posto del numero.',
+           'Il nome della tabella davanti alla colonna, album.titolo, serve a dire a quale delle due si riferisce: tra poco si vedrà quando è obbligatorio.'] },
+
+  { sezione: 'INNER JOIN', titolo: 'Come lavora un INNER JOIN',
+    contenuto: () => <JoinViz tipo="inner" />,
+    note: ['Si avanza una riga alla volta con la freccia destra o il pulsante: per ogni album si cerca l\'artista con la stessa chiave.',
+           'Alla fine si nota che Tommi Faro non compare: non ha album. È il comportamento che il LEFT JOIN cambierà.'] },
+
+  { sezione: 'INNER JOIN', titolo: 'Colonne ambigue e alias',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Se due tabelle hanno una colonna con lo stesso nome, bisogna dire quale. Gli alias (<span className="mono">album al</span>) accorciano la scrittura. Esegui: la query dà errore. Poi correggila.</p>
+        <SqlRunner db="suonami" title="alias" id="s07-alias" maxRows={4} sql={`SELECT titolo, nome_arte, id_artista
+FROM album JOIN artista ON album.id_artista = artista.id_artista;`} />
+        <Box type="tip" title="Correzione">Prefissa la colonna con l&apos;alias: <span className="mono">SELECT al.titolo, ar.nome_arte, ar.id_artista FROM album al JOIN artista ar ON al.id_artista = ar.id_artista</span>. Provala nell&apos;editor.</Box>
+      </div>
+    ),
+    note: ['L\'errore è «ambiguous column name: id_artista»: la colonna esiste in entrambe le tabelle e SQLite non sceglie al posto nostro.',
+           'Una volta dato un alias, quello e solo quello va usato in tutta la query: non si può più scrivere il nome intero della tabella.'] },
+
+  { sezione: 'INNER JOIN', titolo: 'JOIN su chiave composta, e USING',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Un brano si identifica con (id_album, numero): la condizione del join ha due uguaglianze legate da AND. Se le colonne hanno lo stesso nome nelle due tabelle, USING le abbrevia.</p>
+        <SqlRunner db="suonami" title="chiave composta" id="s07-comp" maxRows={4} sql={`SELECT c.posizione, b.titolo, b.durata_sec
+FROM contiene c
+JOIN brano b ON b.id_album = c.id_album AND b.numero = c.numero
+WHERE c.id_playlist = 3
+ORDER BY c.posizione;
+
+SELECT c.posizione, titolo, durata_sec
+FROM contiene c
+JOIN brano USING (id_album, numero)
+WHERE c.id_playlist = 3
+ORDER BY c.posizione;`} />
+      </div>
+    ),
+    note: ['Le due query dicono la stessa cosa. Dimenticare una delle due uguaglianze produce righe in più: ogni brano si abbina a tutti quelli con lo stesso numero di traccia.',
+           'Con USING la colonna comune compare una volta sola, per questo non serve il prefisso.'] },
+
+  { sezione: 'INNER JOIN', titolo: 'Più di due tabelle',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Per ogni tabella in più si aggiunge un JOIN. Qui: brani della playlist 3 con album e artista. Percorso: contiene → brano → album → artista.</p>
+        <SqlRunner db="suonami" title="tre join" id="s07-multi" maxRows={4} sql={`SELECT c.posizione, b.titolo, al.titolo AS album, ar.nome_arte AS artista
+FROM contiene c
+JOIN brano b  USING (id_album, numero)
+JOIN album al ON al.id_album = b.id_album
+JOIN artista ar ON ar.id_artista = al.id_artista
+WHERE c.id_playlist = 3
+ORDER BY c.posizione;`} />
+      </div>
+    ),
+    note: ['Si legge come un percorso sul diagramma E/R: dalla playlist al brano, dal brano all\'album, dall\'album all\'artista. Ogni passo è una chiave esterna.',
+           'L\'ordine dei JOIN non cambia il risultato, ma ogni ON deve poter vedere le tabelle già scritte sopra.'] },
+
+  { sezione: 'LEFT JOIN', titolo: 'Come lavora un LEFT JOIN',
+    contenuto: () => <JoinViz tipo="left" />,
+    note: ['Ora la tabella guida è artista. Con la freccia si arriva a Tommi Faro: nessun album lo cita, ma la sua riga resta nel risultato, con NULL dove mancano i dati di destra.',
+           'È la differenza di sostanza con l\'INNER JOIN: il LEFT JOIN non perde mai righe della tabella di sinistra.'] },
+
+  { sezione: 'LEFT JOIN', titolo: 'LEFT JOIN: gli artisti senza album',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Dopo il LEFT JOIN le righe senza corrispondenza hanno NULL a destra. Filtrando su quel NULL si ottengono i «mai» e i «senza».</p>
+        <SqlRunner db="suonami" title="LEFT JOIN" id="s07-left" maxRows={6} sql={`SELECT ar.nome_arte, al.titolo
+FROM artista ar
+LEFT JOIN album al ON al.id_artista = ar.id_artista
+WHERE al.id_album IS NULL;`} />
+        <p className="small muted">Si controlla una colonna che nelle righe vere non può mai essere NULL, come la chiave primaria dell&apos;album.</p>
+      </div>
+    ),
+    note: ['Quattro artisti senza album: Bea Marea, Dario Pece, Leo Quarzo e Tommi Faro. È una query ricorrente nelle tracce d\'esame: «gli utenti che non hanno mai…».',
+           'Lo stesso schema, applicato a utente e playlist, trova i quattordici utenti senza playlist.'] },
+
+  { sezione: 'LEFT JOIN', titolo: 'Il filtro nell\'ON o nel WHERE',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Con il LEFT JOIN la posizione del filtro cambia il risultato. Nella prima query il filtro sta nell&apos;ON: nessun utente sparisce. Nella seconda sta nel WHERE e il LEFT JOIN si comporta da INNER.</p>
+        <SqlRunner db="suonami" title="ON o WHERE" id="s07-onwhere" sql={`SELECT count(*) AS righe_con_filtro_nell_ON
+FROM utente u
+LEFT JOIN playlist p ON p.id_utente = u.id_utente AND p.pubblica = 0;
+
+SELECT count(*) AS righe_con_filtro_nel_WHERE
+FROM utente u
+LEFT JOIN playlist p ON p.id_utente = u.id_utente
+WHERE p.pubblica = 0;`} />
+        <Box type="warn" title="Regola">Un filtro sulla tabella di destra, dentro il WHERE, scarta le righe con NULL: vanifica il LEFT JOIN. Se vuoi tenere tutti, mettilo nell&apos;ON.</Box>
+      </div>
+    ),
+    note: ['Venticinque righe contro due: stesso join, stesso filtro, risultato diverso. Con il filtro nell\'ON i venticinque utenti restano, e solo due hanno una playlist privata abbinata.',
+           'Nel WHERE, invece, le righe con NULL non soddisfano p.pubblica = 0 e sparisce chiunque non abbia una playlist privata.'] },
+
+  { sezione: 'Tipi di join', titolo: 'I quattro tipi di join',
+    contenuto: () => (
+      <div className="stack">
+        <Grid cols={4} stretch>
+          <Card tone="accent"><Venn tipo="inner" /><h3>INNER</h3><p className="xs">Solo le righe con corrispondenza.</p></Card>
+          <Card tone="info"><Venn tipo="left" /><h3>LEFT</h3><p className="xs">Tutta la sinistra, NULL dove manca la destra.</p></Card>
+          <Card tone="success"><Venn tipo="right" /><h3>RIGHT</h3><p className="xs">Il contrario del LEFT.</p></Card>
+          <Card tone="warn"><Venn tipo="full" /><h3>FULL</h3><p className="xs">Tutte le righe di entrambe.</p></Card>
+        </Grid>
+        <MySQLDiff sqlite={"... FROM album al\nRIGHT JOIN artista ar ON ...\nFULL JOIN ...   -- da SQLite 3.39"}
+          mysql={"... FROM album al\nRIGHT JOIN artista ar ON ...\n-- FULL JOIN non esiste: si ottiene\n-- con LEFT JOIN UNION RIGHT JOIN"}
+          note="RIGHT JOIN equivale a un LEFT JOIN con le tabelle scambiate: nella pratica si scrive quasi sempre LEFT. FULL JOIN in MySQL manca." />
+      </div>
+    ),
+    note: ['La parte colorata è l\'insieme di righe che il join restituisce, guardando le due tabelle come due insiemi.',
+           'Per l\'esame bastano INNER e LEFT. RIGHT e FULL esistono: conviene riconoscerli quando li si incontra.'] },
+
+  { sezione: 'Self-join', titolo: 'Self-join: i generi e il loro padre',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Una tabella con una chiave esterna verso sé stessa si collega a sé stessa: serve due volte, con due alias. Qui <span className="mono">f</span> è il genere figlio e <span className="mono">p</span> il padre.</p>
+        <SqlRunner db="suonami" title="self-join" id="s07-self1" maxRows={5} sql={`SELECT f.nome AS genere, p.nome AS padre
+FROM genere f
+JOIN genere p ON f.genere_padre = p.nome
+ORDER BY p.nome, f.nome;`} />
+      </div>
+    ),
+    note: ['Nove coppie figlio-padre. I cinque generi radice non compaiono, perché il loro padre è NULL e un INNER JOIN scarta le righe senza corrispondenza.',
+           'È la relazione ricorsiva SOTTOGENERE_DI del diagramma, letta con una query.'] },
+
+  { sezione: 'Self-join', titolo: 'Self-join su segue: chi segue chi',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">La tabella segue contiene due chiavi verso utente: serve utente due volte, una per chi segue e una per chi è seguito. Poi un secondo self-join cerca le coppie reciproche.</p>
+        <SqlRunner db="suonami" title="segue" id="s07-self2" maxRows={4} sql={`SELECT a.username AS seguace, b.username AS seguito, s.dal
+FROM segue s
+JOIN utente a ON a.id_utente = s.id_seguace
+JOIN utente b ON b.id_utente = s.id_seguito
+WHERE s.dal >= '2026-10-01'
+ORDER BY s.dal;
+
+-- nei dati nessuna coppia si segue a vicenda: ne creiamo una e la cerchiamo
+INSERT INTO segue (id_seguace, id_seguito, dal) VALUES (18, 3, '2026-12-01');
+SELECT a.username, b.username
+FROM segue s1
+JOIN segue s2 ON s1.id_seguace = s2.id_seguito AND s1.id_seguito = s2.id_seguace
+JOIN utente a ON a.id_utente = s1.id_seguace
+JOIN utente b ON b.id_utente = s1.id_seguito
+WHERE s1.id_seguace < s1.id_seguito;`} />
+      </div>
+    ),
+    note: ['Nella prima query la stessa tabella utente compare due volte con alias diversi: a e b sono due «copie» che giocano ruoli diversi, come i ruoli seguace e seguito del diagramma.',
+           'Il confronto s1.id_seguace < s1.id_seguito serve a non ottenere ogni coppia due volte, una per verso.'] },
+
+  { sezione: 'Generalizzazione', titolo: 'La generalizzazione in SQL',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Un artista è un solista oppure un gruppo. Il tipo non è una colonna: si ricava dalle tabelle figlie con due LEFT JOIN. Il CASE sceglie l&apos;etichetta.</p>
+        <SqlRunner db="suonami" title="tipo dell'artista" id="s07-gen" maxRows={6} sql={`SELECT a.nome_arte,
+       CASE WHEN s.id_artista IS NOT NULL THEN 'solista'
+            WHEN g.id_artista IS NOT NULL THEN 'gruppo' END AS tipo
+FROM artista a
+LEFT JOIN solista s ON s.id_artista = a.id_artista
+LEFT JOIN gruppo g  ON g.id_artista = a.id_artista
+ORDER BY a.id_artista;`} />
+      </div>
+    ),
+    note: ['È la ristrutturazione «sostituzione con relazioni» del modulo 9 di basi di dati vista dalla parte delle query: il tipo si ricostruisce da chi ha una riga nella tabella figlia.',
+           'CASE si studia meglio nel modulo sulle funzioni: per ora si legge come un se-altrimenti.'] },
+
+  { sezione: 'Trabocchetti', titolo: 'Il prodotto cartesiano involontario',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Se si scrivono due tabelle senza condizione, ogni riga dell&apos;una si abbina a ogni riga dell&apos;altra.</p>
+        <SqlRunner db="suonami" title="prodotto cartesiano" id="s07-cart" sql={`SELECT count(*) AS senza_condizione FROM artista, album;
+
+SELECT count(*) AS con_il_join
+FROM artista JOIN album ON artista.id_artista = album.id_artista;`} />
+        <Box type="danger" title="Segnale d'allarme">24 artisti per 20 album fanno 480 righe: se il risultato ha molte più righe del previsto, probabilmente manca un ON.</Box>
+      </div>
+    ),
+    note: ['Il prodotto cartesiano è l\'operatore × dell\'algebra: utile in teoria, quasi sempre un errore in pratica.',
+           'Il sintomo tipico è un risultato enorme e ripetitivo. Succede anche quando si dimentica una delle due uguaglianze di una chiave composta.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1: brani con il loro album',
+    contenuto: () => (
+      <SqlExercise n={1} id="s07-e1" db="suonami"
+        text="Per i brani contenuti in album usciti dal 2025 in poi, mostra titolo del brano, titolo dell'album e anno, in ordine di anno e di titolo del brano."
+        hints={['Il collegamento è brano.id_album = album.id_album.', 'Chiama i due titoli con alias diversi, anche se il confronto guarda solo i valori.']}
+        solution={`SELECT b.titolo, al.titolo AS album, al.anno
+FROM brano b JOIN album al ON al.id_album = b.id_album
+WHERE al.anno >= 2025
+ORDER BY al.anno, b.titolo;`} />
+    ),
+    note: ['Sei righe. È il join più semplice, il primo da scrivere a memoria.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2: i brani di un artista',
+    contenuto: () => (
+      <SqlExercise n={2} id="s07-e2" db="suonami"
+        text="Elenca titolo del brano e titolo dell'album per tutti i brani del gruppo «I Fari Spenti», in ordine di traccia."
+        hints={['Percorso: brano, album, artista.', 'Il nome d\'arte si filtra nel WHERE; l\'ordine è per id_album e numero.']}
+        solution={`SELECT b.titolo, al.titolo AS album
+FROM brano b
+JOIN album al ON al.id_album = b.id_album
+JOIN artista ar ON ar.id_artista = al.id_artista
+WHERE ar.nome_arte = 'I Fari Spenti'
+ORDER BY al.id_album, b.numero;`} />
+    ),
+    note: ['Tre brani, tutti dell\'album «Fari». Due join di fila: si segue la catena delle chiavi esterne.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3: i membri di un gruppo',
+    contenuto: () => (
+      <SqlExercise n={3} id="s07-e3" db="suonami"
+        text="Per il gruppo «I Fari Spenti» mostra nome, cognome, ruolo e anno di ingresso di ogni membro, in ordine di anno di ingresso e cognome."
+        hints={['membro collega solista e gruppo; il gruppo, per il nome, è una riga di artista.', 'Serve la tabella artista per il gruppo e solista per i dati della persona.']}
+        solution={`SELECT s.nome, s.cognome, m.ruolo, m.dal
+FROM membro m
+JOIN solista s ON s.id_artista = m.id_solista
+JOIN artista g ON g.id_artista = m.id_gruppo
+WHERE g.nome_arte = 'I Fari Spenti'
+ORDER BY m.dal, s.cognome;`} />
+    ),
+    note: ['Quattro righe, compreso Ivo Granelli che è uscito nel 2019 e il suo sostituto. La relazione N:N MEMBRO_DI diventa un join a tre tabelle.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4: una playlist per nome',
+    contenuto: () => (
+      <SqlExercise n={4} id="s07-e4" db="suonami"
+        text="Mostra i titoli dei brani della playlist «Chill» e la loro posizione, in ordine di posizione."
+        hints={['Partenza: playlist, poi contiene, poi brano con la chiave composta.', 'Il nome della playlist è nel WHERE.']}
+        solution={`SELECT b.titolo, c.posizione
+FROM playlist p
+JOIN contiene c ON c.id_playlist = p.id_playlist
+JOIN brano b ON b.id_album = c.id_album AND b.numero = c.numero
+WHERE p.nome = 'Chill'
+ORDER BY c.posizione;`} />
+    ),
+    note: ['Tre brani: Gesso, Neon e Libeccio. Chi dimentica l\'uguaglianza su numero ottiene righe di brani che non c\'entrano.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 5: gli artisti senza album',
+    contenuto: () => (
+      <SqlExercise n={5} id="s07-e5" db="suonami"
+        text="Elenca il nome d'arte degli artisti che non hanno nessun album, in ordine alfabetico."
+        hints={['LEFT JOIN da artista ad album.', 'Poi si tengono le righe in cui la chiave dell\'album è NULL.']}
+        solution={`SELECT ar.nome_arte
+FROM artista ar
+LEFT JOIN album al ON al.id_artista = ar.id_artista
+WHERE al.id_album IS NULL
+ORDER BY ar.nome_arte;`} />
+    ),
+    note: ['Quattro artisti. Con un INNER JOIN la query non potrebbe mai trovarli: per i «senza» il LEFT JOIN è l\'unica strada con i soli join.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 6: nonni e nipoti tra i generi',
+    contenuto: () => (
+      <SqlExercise n={6} id="s07-e6" db="suonami"
+        text="Mostra, per i generi che hanno un genere padre che a sua volta ha un padre, il nome del genere, del padre e del nonno."
+        hints={['Tre copie della tabella genere, con tre alias.', 'Due condizioni ON: figlio verso padre, padre verso nonno.']}
+        solution={`SELECT f.nome AS genere, p.nome AS padre, n.nome AS nonno
+FROM genere f
+JOIN genere p ON f.genere_padre = p.nome
+JOIN genere n ON p.genere_padre = n.nome;`} />
+    ),
+    note: ['Un solo risultato: Pop punk, figlio di Punk rock, figlio di Rock. L\'albero ha tre livelli solo in quel ramo.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 7: chi segue chi, da novembre',
+    contenuto: () => (
+      <SqlExercise n={7} id="s07-e7" db="suonami"
+        text="Per i legami creati dal 2026-11-01 in poi, mostra lo username di chi segue, lo username di chi è seguito e la data, dal più recente."
+        hints={['La tabella utente serve due volte, con alias diversi.']}
+        solution={`SELECT a.username AS seguace, b.username AS seguito, s.dal
+FROM segue s
+JOIN utente a ON a.id_utente = s.id_seguace
+JOIN utente b ON b.id_utente = s.id_seguito
+WHERE s.dal >= '2026-11-01'
+ORDER BY s.dal DESC;`} />
+    ),
+    note: ['È lo schema di tutte le query su relazioni ricorsive N:N: una tabella di collegamento e due join verso la stessa tabella.'] },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>JOIN ... ON collega le righe con chiave esterna e chiave primaria uguali; per le chiavi composte servono più uguaglianze.</li>
+          <li>LEFT JOIN conserva le righe senza corrispondenza: con IS NULL trova i «senza».</li>
+          <li>Il self-join usa la stessa tabella due volte con alias diversi; senza ON si ottiene il prodotto cartesiano.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz del modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=7" stesso label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">Join e prodotto cartesiano.</p><ActivityBadge href={LINK.dbms.modulo(12)} label="DBMS 12" icon="📘" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Contare e raggruppare.</p><ActivityBadge href="../modulo-08-aggregati/slide.html" stesso label="Modulo S08" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['Il modulo successivo combina i join con COUNT e GROUP BY: «quanti album per artista», «chi ha più ascolti».'] },
+];
+
+Deck.mount(slides, { modulo: 'S07', nome: 'JOIN', sottotitolo: 'Collegare le tabelle', corso: 'sql', indice: '../index.html' });
+
+</script>
+</body>
+</html>

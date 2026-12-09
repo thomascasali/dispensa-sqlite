@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laboratorio SQL · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/db/biblioteca.js"></script>
+<script src="../assets/db/torneo.js"></script>
+<script src="../assets/db/carpooling.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+<style>
+  .lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); gap: 1rem; align-items: start; }
+  @media (max-width: 900px) { .lab { grid-template-columns: minmax(0, 1fr); } }
+  .lab-col { min-width: 0; display: flex; flex-direction: column; gap: .8rem; }
+  .lab-panel { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); padding: .7rem .9rem; min-width: 0; }
+  .lab-panel h2 { margin: 0 0 .4rem; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .06em; color: var(--accent-alt); }
+  .lab-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .lab-row label { font-size: var(--fs-sm); color: var(--text-dim); }
+  .lab select, .lab input[type="text"] { min-height: 44px; padding: .3em .7em; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-light); color: var(--text); font: inherit; font-size: var(--fs-sm); max-width: 100%; }
+  .lab-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lab-file:focus + .sqlr-btn { outline: 2px solid var(--info-t); outline-offset: 2px; }
+  .lab-storia { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; max-height: 16rem; overflow: auto; }
+  .lab-storia button { width: 100%; min-height: 44px; text-align: left; padding: .35em .6em; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-light); color: var(--text-dim); font-family: var(--f-mono); font-size: var(--fs-xs); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lab-storia button:hover { border-color: var(--info); color: var(--text); }
+  .lab-storia .ko { border-left: 4px solid var(--danger); }
+  .lab-stato { font-size: var(--fs-sm); color: var(--text-dim); }
+  .lab-tab { cursor: pointer; background: none; border: 0; padding: 0; color: var(--text); font-family: var(--f-mono); font-weight: 700; font-size: var(--fs-xs); text-align: left; text-decoration: underline dotted; min-height: 24px; }
+  .lab-tab:hover { color: var(--accent-alt); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+const { Pagina, Box } = UI;
+Deck.imposta({ corso: 'sql' });
+const Core = SqlRunnerCore;
+
+const BASI = [
+  { id: 'suonami', nome: 'Suonami (streaming musicale)' },
+  { id: 'biblioteca', nome: 'Biblioteca scolastica' },
+  { id: 'torneo', nome: 'Torneo di e-sport' },
+  { id: 'carpooling', nome: 'Car pooling (traccia 2017)' },
+  { id: 'vuoto', nome: 'Database vuoto' },
+];
+
+const ESEMPI = {
+  suonami: [
+    ['Brani più lunghi', 'SELECT titolo, durata_sec FROM brano ORDER BY durata_sec DESC LIMIT 5;'],
+    ['Album con artista', 'SELECT al.titolo, ar.nome_arte, al.anno\nFROM album al JOIN artista ar ON ar.id_artista = al.id_artista\nORDER BY al.anno;'],
+    ['Ascolti per utente', 'SELECT u.username, SUM(a.n_ascolti) AS ascolti\nFROM utente u JOIN ascolta a ON a.id_utente = u.id_utente\nGROUP BY u.id_utente ORDER BY ascolti DESC;'],
+  ],
+  biblioteca: [
+    ['Prestiti ancora aperti', 'SELECT l.titolo, p.data_inizio\nFROM prestito p JOIN libro l ON l.isbn = p.isbn\nWHERE p.data_restituzione IS NULL;'],
+    ['Libri per editore', 'SELECT editore, COUNT(*) AS libri FROM libro GROUP BY editore;'],
+    ['Autori e libri', 'SELECT a.cognome, l.titolo\nFROM autore a JOIN scritto_da s ON s.id_autore = a.id_autore\nJOIN libro l ON l.isbn = s.isbn ORDER BY a.cognome;'],
+  ],
+  torneo: [
+    ['Partite da giocare', 'SELECT edizione, numero, casa, ospite FROM partita WHERE punti_casa IS NULL;'],
+    ['Squadre per classe', 'SELECT nome, classe FROM squadra ORDER BY classe;'],
+    ['Quote per edizione', 'SELECT edizione, SUM(quota_pagata) AS incasso FROM iscrizione GROUP BY edizione;'],
+  ],
+  carpooling: [
+    ['Viaggi per tratta', 'SELECT citta_partenza, citta_arrivo, COUNT(*) AS viaggi\nFROM viaggio GROUP BY citta_partenza, citta_arrivo ORDER BY viaggi DESC;'],
+    ['Voti medi degli autisti', "SELECT u.cognome, ROUND(AVG(f.voto), 2) AS media\nFROM feedback f JOIN prenotazione p ON p.codice = f.codice_prenotazione\nJOIN viaggio v ON v.id_viaggio = p.id_viaggio\nJOIN automobile a ON a.targa = v.targa JOIN utente u ON u.id_utente = a.id_autista\nWHERE f.destinatario = 'autista' GROUP BY u.id_utente ORDER BY media DESC;"],
+    ['Prenotazioni accettate', "SELECT id_viaggio, COUNT(*) AS prenotazioni\nFROM prenotazione WHERE stato = 'accettata' GROUP BY id_viaggio;"],
+  ],
+  vuoto: [
+    ['Prima tabella', "CREATE TABLE prova (id INTEGER PRIMARY KEY, nome TEXT NOT NULL);\nINSERT INTO prova (nome) VALUES ('uno'), ('due');\nSELECT * FROM prova;"],
+  ],
+  caricato: [
+    ['Elenco delle tabelle', "SELECT name, type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%';"],
+  ],
+};
+
+const MAX_BYTE = 5 * 1024 * 1024;
+const ORIGINE_SCHEMIO = new URL(LINK.schemio.home).origin;   // l'indirizzo di Schemio sta solo in assets/link.js
+
+/* Il laboratorio scarica progetti solo da https://db.bvu.life/ : controllo dell'indirizzo prima di ogni fetch. */
+function urlProgettoValido(testo) {
+  if (typeof testo !== 'string' || testo.indexOf(ORIGINE_SCHEMIO + '/') !== 0) return false;
+  try {
+    const u = new URL(testo);
+    return u.protocol === 'https:' && u.origin === ORIGINE_SCHEMIO && !u.username && !u.password;
+  } catch (e) { return false; }
+}
+
+/* Da progetto Schemio (formato versione 1) a script SQLite: solo fisico.sqlite + fisico.dati, mai generato. */
+function scriptDaProgetto(p) {
+  if (!p || typeof p !== 'object' || p.formato !== 'schemio') return { errore: 'Il file non è un progetto Schemio (manca "formato": "schemio").' };
+  if (typeof p.versione === 'number' && p.versione > 1) return { errore: 'File creato con una versione più recente di Schemio: aggiorna la dispensa o riesporta il progetto.' };
+  const f = p.fisico || {};
+  if (typeof f.sqlite !== 'string' || !f.sqlite.trim()) return { errore: 'Il progetto non contiene il DDL per SQLite. Esporta il DDL da Schemio e riprova.' };
+  return { nome: typeof p.nome === 'string' ? p.nome : 'progetto', testo: f.sqlite + '\n' + (typeof f.dati === 'string' ? f.dati : '') };
+}
+
+function csvDi(ris) {
+  const cella = (v) => {
+    if (v === null || v === undefined) return '';
+    const s = typeof v === 'object' && v.length !== undefined ? '[BLOB]' : String(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return [ris.colonne.map(cella).join(',')].concat(ris.righe.map((r) => r.map(cella).join(','))).join('\r\n') + '\r\n';
+}
+
+function scarica(nome, contenuto, tipo) {
+  const url = URL.createObjectURL(new Blob([contenuto], { type: tipo }));
+  const a = document.createElement('a');
+  a.href = url; a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/* Script SQL che ricostruisce il database: struttura da sqlite_master, dati con quote(). */
+function dumpDi(db) {
+  const q = (n) => '"' + n.replace(/"/g, '""') + '"';
+  const out = ['-- Esportato dal laboratorio SQL', 'PRAGMA foreign_keys = OFF;', 'BEGIN TRANSACTION;'];
+  const oggetti = db.exec("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 2 ELSE 3 END, name");
+  const righe = oggetti.length ? oggetti[0].values : [];
+  righe.filter((o) => o[0] === 'table').forEach((o) => out.push(o[2] + ';'));
+  righe.filter((o) => o[0] === 'table').forEach((o) => {
+    const cols = db.exec('PRAGMA table_info(' + q(o[1]) + ')')[0].values.map((c) => c[1]);
+    const espr = cols.map((c) => 'quote(' + q(c) + ')').join(" || ',' || ");
+    const r = db.exec("SELECT 'INSERT INTO " + q(o[1]).replace(/'/g, "''") + " VALUES (' || " + espr + " || ');' FROM " + q(o[1]));
+    if (r.length) r[0].values.forEach((v) => out.push(v[0]));
+  });
+  righe.filter((o) => o[0] !== 'table').forEach((o) => out.push(o[2] + ';'));
+  out.push('COMMIT;', 'PRAGMA foreign_keys = ON;');
+  return out.join('\n') + '\n';
+}
+
+function formatta(v) {
+  if (v === null || v === undefined) return { t: 'NULL', c: 'null' };
+  if (typeof v === 'number') return { t: String(v), c: 'num' };
+  if (typeof v === 'object' && v.length !== undefined) return { t: '[BLOB ' + v.length + ' byte]', c: 'vuota' };
+  if (v === '') return { t: '""', c: 'vuota' };
+  return { t: String(v), c: '' };
+}
+
+function Laboratorio() {
+  const parametri = new URLSearchParams(location.search);
+  const dbIniziale = BASI.some((b) => b.id === parametri.get('db')) ? parametri.get('db') : 'suonami';
+
+  const [motore, setMotore] = useState('caricamento');           // caricamento | pronto | errore
+  const [errMotore, setErrMotore] = useState('');
+  const [scelta, setScelta] = useState(dbIniziale);               // id di BASI oppure 'caricato'
+  const [titoloDb, setTitoloDb] = useState('');
+  const [sql, setSql] = useState(() => UI.carica('lab:sql', ESEMPI[dbIniziale][0][1]));
+  const [res, setRes] = useState(null);
+  const [storia, setStoria] = useState(() => UI.carica('lab:storia', []));
+  const [avviso, setAvviso] = useState(null);                     // { tipo: 'ok'|'err'|'info', testo }
+  const [versione, setVersione] = useState(0);
+  const dbRef = useRef(null), SQLRef = useRef(null), origineRef = useRef({ tipo: 'seed', nome: dbIniziale });
+
+  function chiudiDb() { if (dbRef.current) { try { dbRef.current.close(); } catch (e) { /* già chiuso */ } dbRef.current = null; } }
+
+  function apriSeed(id) {
+    chiudiDb();
+    dbRef.current = Core.creaDb(SQLRef.current, id);
+    origineRef.current = { tipo: 'seed', nome: id };
+    setScelta(id); setTitoloDb(BASI.find((b) => b.id === id).nome);
+    setRes(null); setVersione((v) => v + 1);
+  }
+
+  /* Script (da file o da Schemio): database vuoto più esecuzione dello script; l'errore dice a che istruzione. */
+  function apriScript(testo, nome, sorgente) {
+    chiudiDb();
+    const db = Core.creaDb(SQLRef.current, 'vuoto');
+    dbRef.current = db;
+    const r = Core.eseguiScript(db, testo);
+    db.run('PRAGMA foreign_keys = ON');
+    origineRef.current = { tipo: 'script', testo: testo, nome: nome, sorgente: sorgente };
+    setScelta('caricato'); setTitoloDb(sorgente + ': ' + nome);
+    setRes(null); setVersione((v) => v + 1);
+    const n = Core.schemaDi(db).length;
+    if (r.errore) {
+      const mysql = /AUTO_INCREMENT|ENGINE\s*=|\bUNSIGNED\b|\bDELIMITER\b/i.test(testo);
+      setAvviso({ tipo: 'err', testo: 'Errore all\'istruzione ' + r.errore.istruzione + ': ' + r.errore.it + ' (' + r.errore.originale + ')' + (mysql ? ' Sembra uno script MySQL: qui serve la versione per SQLite.' : '') + ' Le istruzioni precedenti sono state eseguite (' + n + (n === 1 ? ' tabella).' : ' tabelle).') });
+    } else setAvviso({ tipo: 'ok', testo: '«' + nome + '» caricato: ' + n + (n === 1 ? ' tabella.' : ' tabelle.') });
+  }
+
+  function apriProgetto(obj, nome) {
+    const r = scriptDaProgetto(obj);
+    if (r.errore) { setAvviso({ tipo: 'err', testo: r.errore }); return; }
+    apriScript(r.testo, r.nome, 'Progetto Schemio');
+  }
+
+  /* Avvio: motore, database iniziale, eventuale ?progetto= */
+  useEffect(() => {
+    let vivo = true;
+    Core.caricaMotore().then(async (SQL) => {
+      if (!vivo) return;
+      SQLRef.current = SQL;
+      const url = parametri.get('progetto');
+      if (url) {
+        setMotore('pronto');
+        if (!urlProgettoValido(url)) {
+          apriSeed(dbIniziale);
+          setAvviso({ tipo: 'err', testo: 'Indirizzo non ammesso: il laboratorio carica progetti solo da ' + ORIGINE_SCHEMIO + '/. Non ho scaricato nulla.' });
+          return;
+        }
+        apriSeed('vuoto');
+        setAvviso({ tipo: 'info', testo: 'Scarico il progetto da Schemio…' });
+        try {
+          const risposta = await fetch(url, { credentials: 'omit', redirect: 'error', cache: 'no-store', headers: { Accept: 'application/json' } });
+          if (!risposta.ok) throw new Error('Risposta ' + risposta.status);
+          const testo = await risposta.text();
+          if (testo.length > MAX_BYTE) throw new Error('File troppo grande');
+          if (!vivo) return;
+          apriProgetto(JSON.parse(testo), 'progetto');
+        } catch (e) {
+          if (vivo) setAvviso({ tipo: 'err', testo: 'Non riesco a caricare il progetto da Schemio (' + e.message + '). Il progetto deve essere condiviso come pubblico. In alternativa esporta il file .schemio.json e caricalo da qui.' });
+        }
+      } else { apriSeed(dbIniziale); setMotore('pronto'); }
+    }, (e) => { if (vivo) { setMotore('errore'); setErrMotore(e.message); } });
+    return () => { vivo = false; chiudiDb(); };
+  }, []);
+
+  function esegui() {
+    if (motore !== 'pronto' || !dbRef.current) return;
+    if (!sql.trim()) { setRes({ vuoto: true }); return; }
+    const out = Core.eseguiScript(dbRef.current, sql);
+    setRes(out); setVersione((v) => v + 1);
+    UI.salva('lab:sql', sql);
+    const nuova = [{ sql: sql.trim(), ok: !out.errore }].concat(storia.filter((s) => s.sql !== sql.trim())).slice(0, 30);
+    setStoria(nuova); UI.salva('lab:storia', nuova);
+  }
+
+  function ripristina() {
+    const o = origineRef.current;
+    if (o.tipo === 'seed') { apriSeed(o.nome); setAvviso({ tipo: 'info', testo: 'Database ripristinato ai dati iniziali.' }); }
+    else { apriScript(o.testo, o.nome, o.sorgente); }
+  }
+
+  function cambiaDb(e) { setAvviso(null); apriSeed(e.target.value); setSql(ESEMPI[e.target.value][0][1]); }
+
+  async function daFile(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_BYTE) { setAvviso({ tipo: 'err', testo: 'File troppo grande (massimo 5 MB).' }); return; }
+    const testo = await file.text();
+    if (/\.json$/i.test(file.name) || /^\s*\{/.test(testo)) {
+      let obj;
+      try { obj = JSON.parse(testo); } catch (err) { setAvviso({ tipo: 'err', testo: 'Il file JSON non è leggibile: ' + err.message }); return; }
+      apriProgetto(obj, file.name);
+    } else apriScript(testo, file.name, 'File');
+  }
+
+  function scaricaSqlite() {
+    if (!dbRef.current) return;
+    scarica('laboratorio.sqlite', dbRef.current.export(), 'application/vnd.sqlite3');
+  }
+  function scaricaScript() { if (dbRef.current) scarica('laboratorio.sql', dumpDi(dbRef.current), 'text/plain;charset=utf-8'); }
+
+  const tabelle = motore === 'pronto' && dbRef.current ? (() => { try { return Core.schemaDi(dbRef.current); } catch (e) { return []; } })() : [];
+  const esempi = ESEMPI[scelta] || ESEMPI.caricato;
+  function onKey(e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); esegui(); } }
+
+  const tipoAvviso = { ok: 'ok', err: 'err', info: 'info' };
+  return (
+    <Pagina titolo="Laboratorio SQL" indietro="../index.html" indietroEtichetta="Indice" largo>
+      <p className="lead">Un database SQLite in memoria, nel tuo browser. Scegli un caso di studio, oppure carica un tuo script o un progetto Schemio. Nulla viene inviato a un server. Per disegnare uno schema e ottenere lo script, apri <a className="text-link" href={LINK.schemio.suonami} target="_blank" rel="noopener noreferrer">Schemio</a>.</p>
+      <div className="lab">
+        <div className="lab-col">
+          <section className="lab-panel" aria-label="Database">
+            <h2>Database</h2>
+            <div className="lab-row">
+              <label htmlFor="lab-db">Caso di studio</label>
+              <select id="lab-db" value={scelta === 'caricato' ? '' : scelta} onChange={cambiaDb} disabled={motore !== 'pronto'}>
+                {scelta === 'caricato' ? <option value="">(caricato da file)</option> : null}
+                {BASI.map((b) => <option key={b.id} value={b.id}>{b.nome}</option>)}
+              </select>
+              <input id="lab-file" className="lab-file" type="file" accept=".sql,.json,.schemio.json,text/plain,application/json" onChange={daFile} aria-label="Carica un file .sql o .schemio.json" />
+              <label htmlFor="lab-file" className="sqlr-btn" role="button">Carica .sql o .schemio.json</label>
+              <button className="sqlr-btn" onClick={ripristina} disabled={motore !== 'pronto'}>Ripristina database</button>
+            </div>
+            <p className="lab-stato" role="status" aria-live="polite">
+              {motore === 'caricamento' ? 'Caricamento del motore SQL…' : motore === 'errore' ? '' : 'Database aperto: ' + titoloDb + ' · ' + tabelle.length + (tabelle.length === 1 ? ' tabella' : ' tabelle')}
+            </p>
+            {motore === 'errore' ? <div className="sqlr-box err" role="alert"><strong>Motore SQL non disponibile</strong>Serve la connessione a internet la prima volta. <code>{errMotore}</code></div> : null}
+            {avviso ? <div className={'sqlr-box ' + tipoAvviso[avviso.tipo]} role={avviso.tipo === 'err' ? 'alert' : 'status'}><strong>{avviso.tipo === 'err' ? 'Attenzione' : avviso.tipo === 'ok' ? 'Fatto' : 'Informazione'}</strong>{avviso.testo}</div> : null}
+          </section>
+
+          <section className="lab-panel" aria-label="Editor SQL">
+            <h2>Query</h2>
+            <textarea className="sqlr-editor" value={sql} onChange={(e) => setSql(e.target.value)} onKeyDown={onKey}
+              spellCheck={false} autoCapitalize="off" autoCorrect="off" rows={9} aria-label="Editor SQL" style={{ borderRadius: 8, border: '1px solid var(--border)' }} />
+            <div className="lab-row" style={{ marginTop: '.5rem' }}>
+              <button className="sqlr-btn primary" onClick={esegui} disabled={motore !== 'pronto'} title="Esegui (Ctrl+Invio)">▶ Esegui</button>
+              <label htmlFor="lab-esempio">Esempi</label>
+              <select id="lab-esempio" value="" onChange={(e) => { if (e.target.value !== '') setSql(esempi[Number(e.target.value)][1]); }}>
+                <option value="">Scegli un esempio…</option>
+                {esempi.map((x, i) => <option key={i} value={i}>{x[0]}</option>)}
+              </select>
+              <span className="lab-stato">Ctrl+Invio per eseguire</span>
+            </div>
+          </section>
+
+          <section className="lab-panel" aria-label="Risultato" aria-live="polite">
+            <h2>Risultato</h2>
+            {!res ? <p className="lab-stato">Esegui una query per vedere il risultato.</p> : null}
+            {res && res.vuoto ? <div className="sqlr-box info"><strong>Nessuna istruzione</strong>Scrivi una query nell'editor e premi Esegui.</div> : null}
+            {res && !res.vuoto ? (
+              <div>
+                {res.messaggi.map((m, i) => <div key={'m' + i} className="sqlr-msg ok">{m.testo}</div>)}
+                {res.risultati.map((x, i) => (
+                  <div key={'r' + i}>
+                    <div className="sqlr-cap">{x.righe.length} {x.righe.length === 1 ? 'riga' : 'righe'}{x.righe.length > 200 ? ' (mostrate le prime 200)' : ''} · {x.colonne.length} {x.colonne.length === 1 ? 'colonna' : 'colonne'}</div>
+                    <div className="sqlr-scroll" tabIndex={0} role="region" aria-label={'Risultato ' + (i + 1)}>
+                      <table className="sqlr-table">
+                        <thead><tr>{x.colonne.map((c, j) => <th key={j} scope="col">{c}</th>)}</tr></thead>
+                        <tbody>{x.righe.length === 0
+                          ? <tr><td colSpan={x.colonne.length} className="vuota">Nessuna riga.</td></tr>
+                          : x.righe.slice(0, 200).map((r, k) => <tr key={k}>{r.map((v, j) => { const f = formatta(v); return <td key={j} className={f.c}>{f.t}</td>; })}</tr>)}</tbody>
+                      </table>
+                    </div>
+                    <div className="lab-row" style={{ marginTop: '.4rem' }}>
+                      <button className="sqlr-btn" onClick={() => scarica('risultato' + (res.risultati.length > 1 ? '-' + (i + 1) : '') + '.csv', '\uFEFF' + csvDi(x), 'text/csv;charset=utf-8')}>Scarica CSV</button>
+                    </div>
+                  </div>
+                ))}
+                {res.errore ? <div className="sqlr-box err" role="alert"><strong>Errore SQL{res.nIstruzioni > 1 || res.messaggi.length + res.risultati.length > 0 ? ' (istruzione ' + res.errore.istruzione + ')' : ''}</strong><div>{res.errore.it}</div><div style={{ marginTop: '.3rem' }}>Messaggio originale: <code>{res.errore.originale}</code></div></div> : null}
+                {!res.errore && !res.messaggi.length && !res.risultati.length ? <div className="sqlr-box info"><strong>Nessun risultato</strong>L'istruzione non ha prodotto righe.</div> : null}
+              </div>
+            ) : null}
+          </section>
+        </div>
+
+        <div className="lab-col">
+          <section className="lab-panel" aria-label="Schema del database">
+            <h2>Schema</h2>
+            {tabelle.length === 0 ? <p className="lab-stato">Nessuna tabella: il database è vuoto.</p> : (
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {tabelle.map((t) => (
+                  <li key={t.nome} style={{ fontFamily: 'var(--f-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-dim)', padding: '.2rem 0', overflowWrap: 'anywhere' }}>
+                    <button className="lab-tab" onClick={() => setSql('SELECT * FROM ' + t.nome + ' LIMIT 20;')} title="Inserisci una SELECT su questa tabella">{t.nome}</button>(
+                    {t.colonne.map((c, i) => <React.Fragment key={i}>{i ? ', ' : ''}{c.pk ? <u title="Chiave primaria">{c.nome}</u> : c.fk ? <i title={'Chiave esterna verso ' + c.fk}>{c.nome}</i> : c.nome}</React.Fragment>)})
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="lab-stato"><u>sottolineato</u> = chiave primaria, <i>corsivo</i> = chiave esterna. Clic sul nome di una tabella per inserire una SELECT.</p>
+          </section>
+
+          <section className="lab-panel" aria-label="Cronologia delle query">
+            <h2>Cronologia</h2>
+            {storia.length === 0 ? <p className="lab-stato">Le query eseguite compaiono qui.</p> : (
+              <>
+                <ul className="lab-storia">
+                  {storia.map((s, i) => <li key={i}><button className={s.ok ? '' : 'ko'} onClick={() => setSql(s.sql)} title={s.sql}>{s.sql.replace(/\s+/g, ' ')}</button></li>)}
+                </ul>
+                <div className="lab-row" style={{ marginTop: '.5rem' }}>
+                  <button className="sqlr-btn ghost" onClick={() => { setStoria([]); UI.salva('lab:storia', []); }}>Cancella cronologia</button>
+                </div>
+              </>
+            )}
+          </section>
+
+          <section className="lab-panel" aria-label="Esporta">
+            <h2>Esporta</h2>
+            <div className="lab-row">
+              <button className="sqlr-btn" onClick={scaricaScript} disabled={motore !== 'pronto'}>Script .sql</button>
+              <button className="sqlr-btn" onClick={scaricaSqlite} disabled={motore !== 'pronto'}>Database .sqlite</button>
+            </div>
+            <p className="lab-stato">Il file si scarica sul tuo computer. Il CSV di un risultato si scarica sotto la tabella.</p>
+          </section>
+        </div>
+      </div>
+    </Pagina>
+  );
+}
+
+UI.render(<Laboratorio />);
+</script>
+</body>
+</html>

@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S13 · Verso la seconda prova · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/biblioteca.js"></script>
+<script src="../assets/db/torneo.js"></script>
+<script src="../assets/db/carpooling.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { Box, Grid, Card, Table, Traccia, ActivityBadge, SchemaPanel, SqlExercise, MySQLDiff } = UI;
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'Verso la seconda prova',
+    sottotitolo: 'Le richieste SQL che tornano nelle tracce di maturità, allenate su tre casi diversi da Suonami.',
+    note: ['Ultima lezione della dispensa SQL. Le tecniche sono già tutte note (moduli 6-9): qui si impara a riconoscere cosa chiede un testo d\'esame e a trasformarlo in una query.',
+           'I tre database sono Biblioteca, Torneo e Car pooling. Il terzo è lo schema della traccia 2017, lo stesso della simulazione del modulo 15 della dispensa DBMS: nei compiti veri lo schema lo scrivi tu, dalle tue ipotesi.',
+           'Gli esercizi si eseguono nel browser e il controllo confronta il risultato con quello della soluzione: scrivere la query in un altro modo va bene.'] },
+
+  { sezione: 'Richieste tipiche', titolo: 'Sei richieste, quasi tutte le tracce',
+    contenuto: () => (
+      <div className="stack">
+        <Table head={['Richiesta nel testo', 'Costrutto SQL', 'Dove compare']} rows={[
+          ['Elenco filtrato e ordinato', 'WHERE, ORDER BY', '2015 ord. a; 2023 ord. a; 2023 sup. a; 2025 sup. a, d'],
+          ['Dati da più tabelle insieme', 'JOIN', '2017 ord. a, b; 2019 sup.; 2023 str. a'],
+          ['Totali, conteggi, medie per gruppo', 'GROUP BY, HAVING', '2015 ord. c; 2023 ord. c; 2023 str. b, c; 2025 ord. a-c; 2025 sup. b, c'],
+          ['Quello con più…', 'ORDER BY … LIMIT 1, oppure MAX in una subquery', '2015 ord. d; 2015 sup. d; 2025 ord. d'],
+          ['Chi non ha mai…', 'NOT EXISTS, LEFT JOIN con IS NULL', '2015 ord. b; 2017 sup. b; 2023 ord. c'],
+          ['Soglie e intervalli di date', 'HAVING, differenze tra date', '2015 sup. c; 2017 ord. c; 2017 sup. c; 2025 ord. a, d'],
+        ]} />
+        <p className="small muted">Sigle: ord. = sessione ordinaria, sup. = suppletiva, str. = straordinaria. Le schede delle tracce sono nella cartella docs/tracce del progetto.</p>
+      </div>
+    ),
+    note: ['Tabella costruita leggendo le richieste di una ventina di tracce di Informatica. Non serve ricordare gli anni: serve vedere che le richieste sono sempre le stesse sei, con dati diversi.',
+           'Le lettere a, b, c, d sono le query della prima parte di ogni traccia, in genere tre o quattro. Le prime due sono quasi sempre un elenco e un join, le ultime un raggruppamento o un "quello con più".',
+           'Se a lezione c\'è tempo: farsi dire dalla classe una richiesta di ogni riga, con il database Suonami.'] },
+
+  { sezione: 'Richieste tipiche', titolo: 'Parole nel testo, costrutti nella query',
+    contenuto: () => (
+      <div className="stack">
+        <Table head={['Se il testo dice…', 'pensa a…']} rows={[
+          ['«per ogni», «per ciascun»', 'GROUP BY su quella colonna'],
+          ['«almeno», «più di», «oltre una soglia» (su un conteggio o una media)', 'HAVING, non WHERE'],
+          ['«mai», «nessuno», «senza»', 'NOT EXISTS oppure LEFT JOIN … IS NULL'],
+          ['«il più», «quello con il massimo»', 'ORDER BY … DESC LIMIT 1, o un confronto con MAX'],
+          ['«tutti i», «ciascuno dei»', 'HAVING COUNT(*) = numero totale'],
+          ['«dato un», «fissato un»', 'un valore scritto nella query (nel codice sarà un parametro)'],
+        ]} />
+        <Box type="tip" title="Il primo passo">Sottolinea sul testo le parole in questa tabella prima di scrivere una riga di SQL.</Box>
+      </div>
+    ),
+    note: ['Questa tabella è il metodo. Molti errori da esame nascono dal confondere WHERE e HAVING: il filtro su un valore di riga è WHERE, il filtro su un conteggio o una media è HAVING.',
+           '"Tutti i" (la divisione) è la richiesta più rara e più difficile: compare nel torneo (squadre iscritte a tutti i tornei) e si risolve confrontando due conteggi.',
+           'In una traccia i valori dati ("una squadra di nome X") nel codice web diventano parametri; nella query d\'esame si scrive un valore d\'esempio o un segnaposto.'] },
+
+  { sezione: 'Biblioteca', titolo: 'Il database Biblioteca',
+    contenuto: () => (
+      <div className="stack">
+        <SchemaPanel db="biblioteca" />
+        <ul className="small">
+          <li>Il prestito è una tabella a sé: la stessa persona può riprendere la stessa copia.</li>
+          <li>Se <span className="mono">data_restituzione</span> è NULL, la copia è ancora fuori.</li>
+          <li>Studenti e docenti sono persone: la chiave di studente e docente è anche chiave esterna.</li>
+        </ul>
+      </div>
+    ),
+    note: ['Biblioteca scolastica con 20 libri, 30 persone e 30 prestiti. Lo schema è quello visto nella dispensa DBMS (reificazione del prestito).',
+           'Per sapere "il libro" di un prestito si passa dall\'isbn che è già dentro prestito: non serve scendere fino alla copia, se non si chiede la collocazione.',
+           'Le date sono scritte nel formato AAAA-MM-GG, quindi si confrontano come testo e si ordinano correttamente.'] },
+
+  { sezione: 'Biblioteca', titolo: 'Biblioteca 1: i prestiti scaduti da troppo',
+    contenuto: () => (
+      <SqlExercise n={1} id="s13-b1" db="biblioteca" showSchema
+        text="Al 10 dicembre 2026, elenca i prestiti non ancora restituiti da più di 30 giorni: titolo del libro, cognome della persona, giorni trascorsi (colonne titolo, cognome, giorni), dal più lungo."
+        hints={['Un prestito è aperto se data_restituzione IS NULL.', 'julianday(data1) - julianday(data2) dà i giorni tra due date; CAST(... AS INTEGER) toglie i decimali.']}
+        solution={`SELECT l.titolo, pe.cognome,
+       CAST(julianday('2026-12-10') - julianday(p.data_inizio) AS INTEGER) AS giorni
+FROM prestito p
+JOIN libro l ON l.isbn = p.isbn
+JOIN persona pe ON pe.id_persona = p.id_persona
+WHERE p.data_restituzione IS NULL
+  AND julianday('2026-12-10') - julianday(p.data_inizio) > 30
+ORDER BY giorni DESC;`} />
+    ),
+    note: ['Tipo di richiesta: join più filtro su una data. Risultato atteso: tre prestiti, il più lungo di 59 giorni (Cronache della Valle Bruna).',
+           'Nell\'esame non c\'è una data fissa ma "oggi": in MySQL CURDATE(), in SQLite date(\'now\'). Qui si usa una data scritta per avere sempre lo stesso risultato.'] },
+
+  { sezione: 'Biblioteca', titolo: 'Biblioteca 2: chi non ha mai preso un libro',
+    contenuto: () => (
+      <SqlExercise n={2} id="s13-b2" db="biblioteca"
+        text="Elenca nome e cognome delle persone che non hanno mai avuto un prestito, in ordine di cognome."
+        hints={['Il filtro «mai» si scrive con NOT EXISTS su prestito.', 'In alternativa: LEFT JOIN con prestito e condizione IS NULL sulla chiave del prestito.']}
+        solution={`SELECT nome, cognome
+FROM persona pe
+WHERE NOT EXISTS (SELECT 1 FROM prestito p WHERE p.id_persona = pe.id_persona)
+ORDER BY cognome;`} />
+    ),
+    note: ['Richiesta "mai": 12 persone su 30 non hanno nessun prestito. È la stessa richiesta delle tracce sui membri che non hanno mai commentato o sugli studenti senza assenze.',
+           'Chi usa NOT IN ottiene lo stesso risultato qui, perché id_persona in prestito non è mai NULL. Con colonne che ammettono NULL il NOT IN è pericoloso (modulo S09).'] },
+
+  { sezione: 'Biblioteca', titolo: 'Biblioteca 3: il libro più prestato',
+    contenuto: () => (
+      <SqlExercise n={3} id="s13-b3" db="biblioteca"
+        text="Trova il libro con più prestiti (colonne titolo, n_prestiti). Se più libri sono a pari merito, devono comparire tutti."
+        hints={['Conta i prestiti per libro con GROUP BY isbn.', 'Il massimo si confronta nel HAVING con una subquery che calcola i conteggi e ne prende il massimo.']}
+        solution={`SELECT l.titolo, COUNT(*) AS n_prestiti
+FROM prestito p
+JOIN libro l ON l.isbn = p.isbn
+GROUP BY l.isbn
+HAVING COUNT(*) = (SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM prestito GROUP BY isbn));`} />
+    ),
+    note: ['Richiesta "quello con più": con ORDER BY n DESC LIMIT 1 si prende un solo libro anche in caso di parità. La versione con HAVING e MAX tiene tutti i pari merito, ed è quella che il testo suggerisce quando dice "i libri".',
+           'Risultato atteso: Algoritmi per tutti, 6 prestiti. Subquery nel FROM e subquery scalare nel HAVING: due tecniche del modulo S09 insieme.'] },
+
+  { sezione: 'Biblioteca', titolo: 'Biblioteca 4: studenti con almeno due prestiti',
+    contenuto: () => (
+      <SqlExercise n={4} id="s13-b4" db="biblioteca"
+        text="Elenca gli studenti con almeno 2 prestiti: cognome, nome, classe, numero di prestiti (colonne cognome, nome, classe, n_prestiti). Prima chi ne ha di più, a parità per cognome."
+        hints={['Gli studenti sono nella tabella studente, legata a persona dalla stessa chiave.', 'Una soglia su un conteggio va nel HAVING.']}
+        solution={`SELECT pe.cognome, pe.nome, s.classe, COUNT(*) AS n_prestiti
+FROM prestito p
+JOIN persona pe ON pe.id_persona = p.id_persona
+JOIN studente s ON s.id_persona = pe.id_persona
+GROUP BY pe.id_persona
+HAVING COUNT(*) >= 2
+ORDER BY n_prestiti DESC, pe.cognome;`} />
+    ),
+    note: ['Richiesta con soglia, come "studenti oltre una soglia di ore di assenza, con cognome, nome e classe". Risultato atteso: cinque studenti, Neri in testa con quattro prestiti.',
+           'Errore tipico: scrivere WHERE COUNT(*) >= 2. Il motore risponde con un errore sull\'uso di una funzione di aggregazione: il filtro sul conteggio va nel HAVING.',
+           'Nota: i docenti con prestiti non compaiono, perché il join con studente li scarta.'] },
+
+  { sezione: 'Biblioteca', titolo: 'Biblioteca 5: restituzioni in ritardo',
+    contenuto: () => (
+      <SqlExercise n={5} id="s13-b5" db="biblioteca"
+        text="Elenca i prestiti restituiti dopo la data prevista: titolo, cognome, giorni di ritardo (colonne titolo, cognome, ritardo). Dal ritardo maggiore, a parità per titolo."
+        hints={['Il confronto è tra data_restituzione e data_fine_prevista.', 'I giorni di ritardo sono la differenza tra le due date con julianday.']}
+        solution={`SELECT l.titolo, pe.cognome,
+       CAST(julianday(p.data_restituzione) - julianday(p.data_fine_prevista) AS INTEGER) AS ritardo
+FROM prestito p
+JOIN libro l ON l.isbn = p.isbn
+JOIN persona pe ON pe.id_persona = p.id_persona
+WHERE p.data_restituzione > p.data_fine_prevista
+ORDER BY ritardo DESC, l.titolo;`} />
+    ),
+    note: ['Otto prestiti in ritardo. Sette ritardi sono di 15 giorni, uno di 8: per questo serve il secondo criterio di ordinamento.',
+           'I prestiti ancora aperti hanno data_restituzione NULL: il confronto con NULL non è mai vero, quindi non compaiono. È il comportamento voluto qui, ma va saputo.'] },
+
+  { sezione: 'Biblioteca', titolo: 'Biblioteca 6: copie disponibili, anche zero',
+    contenuto: () => (
+      <SqlExercise n={6} id="s13-b6" db="biblioteca"
+        text="Per ogni libro dell'editore 'Casa Editrice Rondine' mostra il titolo e il numero di copie disponibili (colonne titolo, disponibili), anche se sono zero. Ordina per titolo."
+        hints={['Serve un LEFT JOIN tra libro e copia.', 'La condizione stato = \'disponibile\' va nell\'ON: nel WHERE farebbe sparire i libri senza copie libere.']}
+        solution={`SELECT l.titolo, COUNT(c.numero) AS disponibili
+FROM libro l
+LEFT JOIN copia c ON c.isbn = l.isbn AND c.stato = 'disponibile'
+WHERE l.editore = 'Casa Editrice Rondine'
+GROUP BY l.isbn
+ORDER BY l.titolo;`} />
+    ),
+    note: ['È il caso classico del LEFT JOIN con conteggio, come i giochi mai usati della traccia 2023: COUNT(c.numero) conta solo le copie trovate, quindi dà zero dove non ce ne sono.',
+           'Risultato atteso: quattro libri, uno ("Il codice della Rondine") con zero copie disponibili. Se la condizione sullo stato stesse nel WHERE, quel libro sparirebbe.'] },
+
+  { sezione: 'Torneo', titolo: 'Il database Torneo',
+    contenuto: () => (
+      <div className="stack">
+        <SchemaPanel db="torneo" />
+        <ul className="small">
+          <li>Una partita ha due chiavi esterne verso squadra: casa e ospite.</li>
+          <li>I punti sono NULL finché la partita non è stata giocata.</li>
+          <li>Giocatori e arbitri sono persone; la chiave di partita è (edizione, numero).</li>
+        </ul>
+      </div>
+    ),
+    note: ['Torneo di e-sport con otto squadre, quattro edizioni e trenta partite, due delle quali ancora da giocare.',
+           'Due relazioni tra le stesse tabelle (casa e ospite): per leggere i dati di entrambe le squadre in una query servirebbero due join sullo stesso nome di tabella, con alias diversi.'] },
+
+  { sezione: 'Torneo', titolo: 'Torneo 1: le vittorie in casa',
+    contenuto: () => (
+      <SqlExercise n={1} id="s13-t1" db="torneo" showSchema
+        text="Elenca le partite vinte in casa da 'Kernel Panic': edizione, numero, squadra ospite, punti di casa e punti ospite (colonne edizione, numero, ospite, punti_casa, punti_ospite), in ordine cronologico."
+        hints={['Una vittoria in casa significa punti_casa maggiore di punti_ospite.', 'Il filtro sulla squadra riguarda la colonna casa.']}
+        solution={`SELECT edizione, numero, ospite, punti_casa, punti_ospite
+FROM partita
+WHERE casa = 'Kernel Panic' AND punti_casa > punti_ospite
+ORDER BY data_ora;`} />
+    ),
+    note: ['Richiesta analoga alla traccia sul basket: partite vinte in casa da una squadra data per nome. Cinque partite.',
+           'Le partite non giocate hanno punti NULL e il confronto non è mai vero: non entrano nel risultato.'] },
+
+  { sezione: 'Torneo', titolo: 'Torneo 2: la classifica di un\'edizione',
+    contenuto: () => (
+      <SqlExercise n={2} id="s13-t2" db="torneo"
+        text="Classifica dell'edizione 3: per ogni squadra partite giocate e vittorie (colonne squadra, giocate, vittorie), dalle vittorie maggiori, a parità per nome. Ogni partita conta per entrambe le squadre."
+        hints={['Una CTE con UNION ALL porta le partite in un formato unico: una riga per squadra e per partita, con 1 se vinta.', 'Poi basta GROUP BY squadra con COUNT(*) e SUM.']}
+        solution={`WITH r AS (
+  SELECT casa AS squadra, CASE WHEN punti_casa > punti_ospite THEN 1 ELSE 0 END AS vinta
+  FROM partita WHERE edizione = 3 AND punti_casa IS NOT NULL
+  UNION ALL
+  SELECT ospite, CASE WHEN punti_ospite > punti_casa THEN 1 ELSE 0 END
+  FROM partita WHERE edizione = 3 AND punti_casa IS NOT NULL
+)
+SELECT squadra, COUNT(*) AS giocate, SUM(vinta) AS vittorie
+FROM r
+GROUP BY squadra
+ORDER BY vittorie DESC, squadra;`} />
+    ),
+    note: ['Una delle richieste più laboriose: ogni partita appartiene a due squadre, quindi si unisce la vista dalla parte della casa e quella dalla parte dell\'ospite. È la classifica della traccia 2023 sui giochi, in versione sportiva.',
+           'Risultato atteso: sei squadre, Kernel Panic prima con tre vittorie su cinque partite.',
+           'Questa query è lunga: all\'esame va divisa in passi, come fa la CTE. Una variante senza CTE scrive la UNION ALL come subquery nel FROM.'] },
+
+  { sezione: 'Torneo', titolo: 'Torneo 3: incasso per edizione, sopra soglia',
+    contenuto: () => (
+      <SqlExercise n={3} id="s13-t3" db="torneo"
+        text="Per ogni edizione calcola la somma delle quote pagate e mostra solo le edizioni con più di 60 euro (colonne edizione, incasso)."
+        hints={['SUM(quota_pagata) con GROUP BY edizione.', 'La soglia è su una somma: HAVING.']}
+        solution={`SELECT edizione, SUM(quota_pagata) AS incasso
+FROM iscrizione
+GROUP BY edizione
+HAVING SUM(quota_pagata) > 60;`} />
+    ),
+    note: ['Risultato atteso: due edizioni, la terza con 66 euro e la quarta con 90. Stessa struttura delle richieste sul budget totale o sul totale per settore delle tracce 2025.',
+           'Controllo di verifica: in una query con GROUP BY ogni colonna del SELECT è nel GROUP BY oppure dentro una funzione di aggregazione.'] },
+
+  { sezione: 'Torneo', titolo: 'Torneo 4: la squadra che non ha mai giocato in casa',
+    contenuto: () => (
+      <SqlExercise n={4} id="s13-t4" db="torneo"
+        text="Trova le squadre che non hanno mai giocato una partita in casa (colonna nome)."
+        hints={['La squadra non compare mai nella colonna casa di partita.', 'NOT IN con una subquery sulla colonna casa funziona, perché casa non è mai NULL.']}
+        solution={`SELECT nome
+FROM squadra
+WHERE nome NOT IN (SELECT casa FROM partita);`} />
+    ),
+    note: ['Un\'altra richiesta "mai". Risultato atteso: Pixel Ribelli, iscritta solo all\'ultima edizione e sempre ospite.',
+           'Questa volta il NOT IN è corretto perché casa è NOT NULL nella tabella. Se la colonna ammettesse NULL, un solo NULL nella subquery renderebbe il risultato sempre vuoto.'] },
+
+  { sezione: 'Torneo', titolo: 'Torneo 5: le partite ancora da giocare',
+    contenuto: () => (
+      <SqlExercise n={5} id="s13-t5" db="torneo"
+        text="Elenca le partite non ancora giocate: edizione, numero, data e ora, casa, ospite e cognome dell'arbitro (colonne edizione, numero, data_ora, casa, ospite, arbitro), in ordine cronologico."
+        hints={['Una partita non giocata ha punti_casa IS NULL.', 'L\'arbitro è una persona: unisci partita a persona con id_arbitro.']}
+        solution={`SELECT p.edizione, p.numero, p.data_ora, p.casa, p.ospite, pe.cognome AS arbitro
+FROM partita p
+JOIN persona pe ON pe.id_persona = p.id_arbitro
+WHERE p.punti_casa IS NULL
+ORDER BY p.data_ora;`} />
+    ),
+    note: ['Risultato atteso: due partite, entrambe dell\'edizione 4. Si controlla IS NULL, mai = NULL.',
+           'Il join passa da arbitro a persona, ma poteva anche partire da arbitro: la tabella arbitro ha solo il livello, i dati anagrafici sono in persona.'] },
+
+  { sezione: 'Torneo', titolo: 'Torneo 6: le squadre iscritte a tutti i tornei',
+    contenuto: () => (
+      <SqlExercise n={6} id="s13-t6" db="torneo"
+        text="Trova le squadre iscritte a tutte le edizioni del torneo (colonna squadra), in ordine alfabetico."
+        hints={['Conta le iscrizioni di ogni squadra.', 'Una squadra è iscritta a tutte le edizioni se il suo conteggio è uguale al numero di righe della tabella torneo.']}
+        solution={`SELECT squadra
+FROM iscrizione
+GROUP BY squadra
+HAVING COUNT(*) = (SELECT COUNT(*) FROM torneo)
+ORDER BY squadra;`} />
+    ),
+    note: ['La divisione, in versione semplice: confrontare due conteggi. Funziona perché una squadra non può iscriversi due volte alla stessa edizione (la chiave di iscrizione è la coppia).',
+           'Risultato atteso: quattro squadre. Nel modulo S09 la stessa idea è risolta con NOT EXISTS annidati, utile quando serve una condizione più complessa.'] },
+
+  { sezione: 'Car pooling', titolo: 'La traccia 2017: car pooling',
+    contenuto: () => (
+      <div className="stack">
+        <Traccia year={2017} code="I044" title="Piattaforma di car pooling"
+          excerpt="Un portale mette in contatto autisti e passeggeri. Gli autisti pubblicano viaggi con tratta, data, ora e contributo e possono chiudere le prenotazioni. Chi cerca un passaggio prenota e l'autista accetta o rifiuta. A viaggio concluso ci si scambia un voto e un giudizio. La prima parte chiede tre query: viaggi aperti per tratta e data con i dati dell'auto, i dati per il promemoria di una prenotazione, i passeggeri con il voto medio sopra una soglia."
+          href="https://www.istruzione.it/esame_di_stato/201617/Istituti%20tecnici/Ordinaria/I044_ORD17.pdf" />
+        <SchemaPanel db="carpooling" />
+      </div>
+    ),
+    note: ['Il riquadro riassume la traccia con parole nostre: il testo ufficiale sta nel PDF del Ministero. Lo schema è quello della simulazione del modulo 15 della dispensa DBMS: UTENTE con le figlie AUTISTA e PASSEGGERO, prenotazione con un codice proprio e stati in attesa, accettata, rifiutata, feedback per prenotazione e destinatario.',
+           'Le ipotesi aggiuntive (le città come testo, il campo aperto che l\'autista cambia a mano, il feedback nelle due direzioni) sono scritte in testa al file sql/carpooling-sqlite.sql. Nei compiti veri lo schema lo scrivi tu, dalle tue ipotesi.'] },
+
+  { sezione: 'Car pooling', titolo: 'Car pooling 1: viaggi aperti',
+    contenuto: () => (
+      <SqlExercise n={1} id="s13-c1" db="carpooling"
+        text="Elenca i viaggi aperti da Rimini a Bologna del 20 gennaio 2027: data e ora, cognome dell'autista, marca e modello dell'auto, contributo (colonne data_ora_partenza, cognome, marca, modello, contributo), in ordine di orario."
+        hints={['Un viaggio è aperto se la colonna aperto vale 1.', 'La data è dentro un testo con l\'ora: date(data_ora_partenza) restituisce solo la parte della data.', 'Dal viaggio si va all\'automobile con la targa, dall\'automobile all\'autista con id_autista.']}
+        solution={`SELECT v.data_ora_partenza, u.cognome, a.marca, a.modello, v.contributo
+FROM viaggio v
+JOIN automobile a ON a.targa = v.targa
+JOIN utente u ON u.id_utente = a.id_autista
+WHERE v.citta_partenza = 'Rimini' AND v.citta_arrivo = 'Bologna'
+  AND date(v.data_ora_partenza) = '2027-01-20'
+  AND v.aperto = 1
+ORDER BY v.data_ora_partenza;`} />
+    ),
+    note: ['È la query a) della traccia: tratta, data, solo viaggi aperti, con i dati dell\'auto. Due righe: il viaggio delle 17:00 non compare perché l\'autista ha chiuso le prenotazioni.',
+           'L\'autista non ha un collegamento diretto con il viaggio: si passa dall\'automobile. È una conseguenza dell\'ipotesi sullo schema, e all\'esame va scritta.',
+           'In MySQL si scrive DATE(...) e aperto = TRUE: la logica è identica.'] },
+
+  { sezione: 'Car pooling', titolo: 'Car pooling 2: i dati per il promemoria',
+    contenuto: () => (
+      <SqlExercise n={2} id="s13-c2" db="carpooling"
+        text="Per la prenotazione 110 (se accettata) trova i dati per l'email di promemoria: email e nome del passeggero, città di partenza e di arrivo, data e ora, cognome dell'autista, targa (colonne email, nome, partenza, arrivo, data_ora, autista, targa)."
+        hints={['La prenotazione ha un codice: WHERE p.codice = 110.', 'La tabella utente compare due volte: per il passeggero e per l\'autista. Servono due alias.']}
+        solution={`SELECT pas.email, pas.nome, v.citta_partenza AS partenza, v.citta_arrivo AS arrivo,
+       v.data_ora_partenza AS data_ora, aut.cognome AS autista, a.targa
+FROM prenotazione p
+JOIN utente pas ON pas.id_utente = p.id_passeggero
+JOIN viaggio v ON v.id_viaggio = p.id_viaggio
+JOIN automobile a ON a.targa = v.targa
+JOIN utente aut ON aut.id_utente = a.id_autista
+WHERE p.codice = 110 AND p.stato = 'accettata';`} />
+    ),
+    note: ['Query b) della traccia: cinque tabelle e la stessa tabella usata due volte con due alias (self-join di ruolo). Una riga di risultato.',
+           'Il filtro sullo stato evita di mandare il promemoria per una prenotazione rifiutata. Nel codice web il 110 diventa un parametro della query, come visto nel modulo S12.'] },
+
+  { sezione: 'Car pooling', titolo: 'Car pooling 3: passeggeri sopra soglia',
+    contenuto: () => (
+      <SqlExercise n={3} id="s13-c3" db="carpooling"
+        text="Per il viaggio 1 elenca i passeggeri che lo hanno prenotato e il voto medio dei feedback ricevuti come passeggeri, solo se supera 3: cognome, nome, media arrotondata a due decimali (colonne cognome, nome, media), dalla media più alta."
+        hints={['Servono due copie di prenotazione: una per chi ha prenotato il viaggio 1, una per tutto lo storico dello stesso passeggero.', 'I feedback ricevuti da un passeggero hanno destinatario \'passeggero\'.', 'La soglia sulla media va nel HAVING.']}
+        solution={`SELECT u.cognome, u.nome, ROUND(AVG(f.voto), 2) AS media
+FROM prenotazione p
+JOIN utente u ON u.id_utente = p.id_passeggero
+JOIN prenotazione storico ON storico.id_passeggero = p.id_passeggero
+JOIN feedback f ON f.codice_prenotazione = storico.codice
+               AND f.destinatario = 'passeggero'
+WHERE p.id_viaggio = 1
+GROUP BY u.id_utente
+HAVING AVG(f.voto) > 3
+ORDER BY media DESC;`} />
+    ),
+    note: ['Query c) della traccia. Il viaggio 1 ha quattro prenotazioni; tre passeggeri hanno già ricevuto feedback (Ercolani, Zanotti, Mengozzi), Isolani no.',
+           'Risultato atteso: una riga, Ercolani con 4,5. Zanotti e Mengozzi hanno media 3 esatta e restano fuori perché la soglia è "maggiore di 3". Chi non ha feedback non compare: per mostrarlo servirebbe un LEFT JOIN.',
+           'Il HAVING usa AVG(f.voto) e non l\'alias media: vale in tutti i DBMS, e all\'esame è la forma più sicura.'] },
+
+  { sezione: 'Car pooling', titolo: 'Car pooling 4: prenotazioni per tratta',
+    contenuto: () => (
+      <SqlExercise n={4} id="s13-c4" db="carpooling"
+        text="Per ogni tratta (città di partenza e di arrivo) conta le prenotazioni accettate (colonne partenza, arrivo, prenotazioni). Prima le tratte più richieste, a parità per partenza e arrivo."
+        hints={['Raggruppa su due colonne: GROUP BY citta_partenza, citta_arrivo.', 'Conta solo le righe di prenotazione con stato \'accettata\'.']}
+        solution={`SELECT v.citta_partenza AS partenza, v.citta_arrivo AS arrivo, COUNT(*) AS prenotazioni
+FROM prenotazione p
+JOIN viaggio v ON v.id_viaggio = p.id_viaggio
+WHERE p.stato = 'accettata'
+GROUP BY v.citta_partenza, v.citta_arrivo
+ORDER BY prenotazioni DESC, partenza, arrivo;`} />
+    ),
+    note: ['Un conteggio per gruppo su due colonne, con il filtro sullo stato nel WHERE (è un filtro di riga, non di gruppo). Cinque tratte; in testa Rimini-Bologna con tre prenotazioni.',
+           'Un\'ipotesi da dichiarare: ogni prenotazione riserva un solo posto, quindi contare le righe equivale a contare i passeggeri trasportati.'] },
+
+  { sezione: 'Dialetti', titolo: 'Le date nelle query d\'esame',
+    contenuto: () => (
+      <div className="stack">
+        <MySQLDiff
+          sqlite={`julianday(data_fine) - julianday(data_inizio)\ndate('now', '-1 year')\nstrftime('%Y', data)`}
+          mysql={`DATEDIFF(data_fine, data_inizio)\nDATE_SUB(CURDATE(), INTERVAL 1 YEAR)\nYEAR(data)`}
+          note="Le tracce chiedono 'l'ultimo anno', 'l'ultimo mese', 'più di 180 giorni'. All'esame si usa il dialetto del DBMS della traccia (di solito MySQL); qui si prova in SQLite." />
+        <Box type="info" title="Se il testo non dice quale DBMS">Dichiaralo tu in una riga: «uso MySQL». Una differenza di dialetto dichiarata non è un errore.</Box>
+      </div>
+    ),
+    note: ['Le funzioni sulle date sono la differenza più frequente tra SQLite e MySQL nelle richieste d\'esame. Il resto delle query dell\'esame (join, group by, subquery) è identico.',
+           'Nelle schede delle tracce compaiono richieste su "ultimo anno", "ultimo mese" e "più di 180 giorni": sono tutte differenze tra date.'] },
+
+  { sezione: 'Metodo', titolo: 'Scrivere SQL su carta',
+    contenuto: () => (
+      <div className="stack">
+        <ul>
+          <li>Ogni tabella ha un alias, e ogni colonna ambigua si scrive con l'alias.</li>
+          <li>Ogni colonna del SELECT è nel GROUP BY oppure dentro SUM, COUNT, AVG, MIN, MAX.</li>
+          <li>Il filtro su una riga sta nel WHERE, quello su un gruppo nel HAVING.</li>
+          <li>Per i valori che possono mancare: IS NULL, mai = NULL.</li>
+          <li>Se il testo dice un ordine, ORDER BY; se dice «il primo», LIMIT.</li>
+          <li>Rileggi la query contro il testo: ogni parola spia ha il suo costrutto?</li>
+        </ul>
+        <Box type="warn" title="Senza esecutore">All'esame non puoi provare la query: per questo conviene scrivere prima il risultato atteso su due righe d'esempio.</Box>
+      </div>
+    ),
+    note: ['Controlli finali da fare su carta, dopo aver scritto le query. Sono le stesse sei verifiche che l\'esecutore fa per voi in questi esercizi.',
+           'Consiglio pratico: il punteggio della parte SQL è per i costrutti giusti, non per la formattazione. Meglio una query leggibile con alias chiari di una compatta e illeggibile.',
+           'Il laboratorio permette di provare query libere sui quattro database; la raccolta di esercizi ne ha altre per ogni livello.'] },
+
+  { sezione: 'Verifica', titolo: 'Verifica finale',
+    contenuto: () => (
+      <div className="stack-lg">
+        <p className="lead">Prima di chiudere la dispensa: una verifica a risposta multipla sul modulo e una sull'intero corso SQL.</p>
+        <div className="row">
+          <ActivityBadge href="../quiz/quiz.html?modulo=13" stesso label="Quiz del modulo 13" icon="✅" />
+          <ActivityBadge href="../quiz/quiz.html?modulo=finale" stesso label="Verifica finale" icon="🏁" />
+          <ActivityBadge href="../esercizi/index.html" stesso label="Raccolta di esercizi" icon="🧩" />
+          <ActivityBadge href="../laboratorio/index.html" stesso label="Laboratorio SQL" icon="🧪" />
+        </div>
+      </div>
+    ),
+    note: ['Il quiz del modulo riguarda questa lezione. La verifica finale copre tutta la dispensa SQL.',
+           'La raccolta di esercizi ha oltre sessanta richieste per livello e argomento, con soluzione eseguibile sui quattro database.'] },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>Le richieste delle tracce sono sei famiglie; le parole del testo indicano il costrutto.</li>
+          <li>WHERE filtra le righe, HAVING filtra i gruppi.</li>
+          <li>«Mai» e «quello con più» hanno ricette fisse.</li>
+          <li>Le date cambiano tra SQLite e MySQL: si dichiara il dialetto.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Simulazione</h3><p className="small">La traccia 2017 per intero.</p><ActivityBadge href={LINK.dbms.home + 'simulazioni/2017-car-pooling.html'} label="Car pooling 2017" icon="📝" /></Card>
+          <Card tone="info"><h3>Seconda prova</h3><p className="small">Metodo e tempo.</p><ActivityBadge href={LINK.dbms.modulo(15)} label="DBMS, modulo 15" icon="📘" /></Card>
+          <Card tone="success"><h3>Allenamento</h3><p className="small">Esercizi per livello.</p><ActivityBadge href="../esercizi/index.html" stesso label="Raccolta di esercizi" icon="🧩" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['Chiusura della dispensa SQL. Per allenarsi: raccolta di esercizi e laboratorio. Per il metodo completo della prova: modulo 15 della dispensa DBMS, con le simulazioni su tracce ministeriali.'] },
+];
+
+Deck.mount(slides, { modulo: 'S13', nome: 'Verso la seconda prova', sottotitolo: 'Dispensa SQL', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>

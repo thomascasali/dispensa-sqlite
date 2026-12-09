@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<!-- Registro e domande: i file mancanti non rompono nulla (il modulo compare come «in preparazione»). -->
+<script src="domande.js"></script>
+<script src="domande-01.js"></script>
+<script src="domande-02.js"></script>
+<script src="domande-03.js"></script>
+<script src="domande-04.js"></script>
+<script src="domande-05.js"></script>
+<script src="domande-06.js"></script>
+<script src="domande-07.js"></script>
+<script src="domande-08.js"></script>
+<script src="domande-09.js"></script>
+<script src="domande-10.js"></script>
+<script src="domande-11.js"></script>
+<script src="domande-12.js"></script>
+<script src="domande-13.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+/* Motore del quiz: unisce le domande registrate da domande.js e domande-NN.js.
+   Allenamento: feedback subito con spiegazione. Verifica: punteggio alla fine.
+   Filtro per modulo (?modulo=N oppure ?modulo=finale), ordine casuale, risultato per modulo. */
+const { useState, useMemo } = React;
+const { Pagina, Box, Btn, Card, Table, cls, render } = UI;
+
+const NMODULI = QUIZ.moduli;
+
+function mescola(lista) {
+  const a = lista.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function sceltaIniziale() {
+  const p = new URLSearchParams(location.search).get('modulo');
+  if (p === 'finale') return 'finale';
+  const n = Number(p);
+  if (Number.isInteger(n) && n >= 1 && n <= NMODULI) return String(n);
+  return 'finale';
+}
+
+function etichettaModulo(m) {
+  const t = QUIZ.titoli[m];
+  return 'Modulo ' + m + (t ? ' — ' + t.titolo : '');
+}
+
+function Domanda(p) {
+  const d = p.item.d, r = p.risposta, fatto = r !== undefined && r !== null;
+  const allenamento = p.modo === 'allenamento', consegnata = p.modo === 'verifica' && p.consegnata;
+  const feedback = allenamento && fatto;
+  const giusta = fatto && r === d.corretta;
+  const spieg = Array.isArray(d.spiegazione) ? d.spiegazione[r] : d.spiegazione;
+  return (
+    <div className="quiz">
+      <p className="small muted">Modulo {p.item.mod} · domanda {p.n} di {p.tot}</p>
+      <p className="q">{d.testo}</p>
+      <div className="opts" role="group" aria-label="Risposte possibili">
+        {d.opzioni.map((o, i) => {
+          const ok = (feedback || consegnata) && i === d.corretta;
+          const ko = (feedback || consegnata) && r === i && i !== d.corretta;
+          const bloccata = (feedback) || consegnata;
+          return (
+            <button key={i} type="button" className={cls('opt', ok && 'ok', ko && 'ko')}
+              disabled={bloccata} aria-pressed={fatto && r === i}
+              onClick={() => p.onScegli(i)}>
+              <span className="lt">{'ABCDEF'.charAt(i)}</span>
+              <span>{o}</span>
+              {ok ? <span className="mk" aria-label="risposta corretta">✓</span>
+                : ko ? <span className="mk" aria-label="risposta sbagliata">✗</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      {allenamento ? (
+        <div className="fb" aria-live="polite">
+          {feedback ? (
+            <>
+              <strong>{giusta ? 'Corretto. ' : 'Non proprio. '}</strong>
+              {spieg ? <span>{spieg}</span> : null}
+              <div className="mt"><Btn small variant="ghost" onClick={p.onRiprova}>Riprova</Btn></div>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Riepilogo(p) {
+  const righe = p.moduli.map(m => {
+    const voci = p.items.filter(x => x.mod === m);
+    const risp = voci.filter(x => p.risposte[x.chiave] !== undefined && p.risposte[x.chiave] !== null);
+    const ok = voci.filter(x => p.risposte[x.chiave] === x.d.corretta);
+    const pct = voci.length ? Math.round((ok.length / voci.length) * 100) : 0;
+    return { m, voci: voci.length, risp: risp.length, ok: ok.length, pct };
+  });
+  const tot = p.items.length;
+  const totOk = righe.reduce((s, r) => s + r.ok, 0);
+  const totRisp = righe.reduce((s, r) => s + r.risp, 0);
+  return (
+    <Card tone="accent">
+      <h3>{p.consegnata ? 'Risultato' : 'Risposte fino a ora'}</h3>
+      {p.consegnata ? (
+        <p><strong>Punteggio: {totOk} su {tot}</strong>{tot ? ' (' + Math.round(totOk / tot * 100) + '%)' : ''}.
+          {' '}Le domande senza risposta contano come sbagliate.</p>
+      ) : (
+        <p className="small">Risposte date: {totRisp} su {tot}{p.modo === 'allenamento' ? ' · corrette: ' + totOk : ''}.</p>
+      )}
+      <Table head={['Modulo', 'Corrette', 'Domande', 'Percentuale']}
+        rows={righe.map(r => [etichettaModulo(r.m), p.consegnata || p.modo === 'allenamento' ? String(r.ok) : '—', String(r.voci), p.consegnata || p.modo === 'allenamento' ? r.pct + '%' : '—'])} />
+    </Card>
+  );
+}
+
+function App() {
+  const [sel, setSel] = useState(sceltaIniziale);
+  const [modo, setModo] = useState(() => (sceltaIniziale() === 'finale' ? 'verifica' : 'allenamento'));
+  const [casuale, setCasuale] = useState(true);
+  const [sessione, setSessione] = useState(0);
+  const [risposte, setRisposte] = useState({});
+  const [consegnata, setConsegnata] = useState(false);
+
+  const disponibili = QUIZ.disponibili();
+  const mancanti = [];
+  for (let m = 1; m <= NMODULI; m++) if (!QUIZ.domande(m).length) mancanti.push(m);
+  const moduliScelti = sel === 'finale' ? disponibili : [Number(sel)];
+
+  const items = useMemo(() => {
+    const base = [];
+    moduliScelti.forEach(m => QUIZ.domande(m).forEach((d, i) => base.push({ mod: m, idx: i, d, chiave: m + ':' + i })));
+    return casuale ? mescola(base) : base;
+  }, [sel, casuale, sessione]);
+
+  const scartate = QUIZ.scartate();
+
+  function cambiaSel(v) {
+    setSel(v); setRisposte({}); setConsegnata(false); setSessione(s => s + 1);
+    setModo(v === 'finale' ? 'verifica' : 'allenamento');
+  }
+  function nuovaSessione() { setRisposte({}); setConsegnata(false); setSessione(s => s + 1); }
+  function scegli(chiave, i) {
+    if (consegnata) return;
+    setRisposte(prima => ({ ...prima, [chiave]: i }));
+  }
+  function riprova(chiave) {
+    setRisposte(prima => { const n = { ...prima }; delete n[chiave]; return n; });
+  }
+
+  const titolo = sel === 'finale' ? 'Verifica finale' : etichettaModulo(Number(sel));
+  const tot = items.length;
+  const risposteDate = items.filter(x => risposte[x.chiave] !== undefined && risposte[x.chiave] !== null).length;
+
+  return (
+    <Pagina titolo={'Quiz — ' + titolo} indietro="../index.html" indietroEtichetta="Indice" largo>
+      <div className="stack">
+        <Card>
+          <div className="row" style={{ flexWrap: 'wrap', gap: '.8rem', alignItems: 'flex-end' }}>
+            <label style={{ flex: '1 1 16rem' }}>
+              <span className="small muted" style={{ display: 'block' }}>Argomento</span>
+              <select className="input" value={sel} onChange={e => cambiaSel(e.target.value)}>
+                <option value="finale">Verifica finale (tutti i moduli)</option>
+                {Array.from({ length: NMODULI }, (_, i) => i + 1).map(m => (
+                  <option key={m} value={String(m)} disabled={!QUIZ.domande(m).length}>
+                    {etichettaModulo(m) + (QUIZ.domande(m).length ? '' : ' (in preparazione)')}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="row" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
+              <Btn variant={modo === 'allenamento' ? 'primary' : 'ghost'} onClick={() => setModo('allenamento')} aria-pressed={modo === 'allenamento'}>Allenamento</Btn>
+              <Btn variant={modo === 'verifica' ? 'primary' : 'ghost'} onClick={() => setModo('verifica')} aria-pressed={modo === 'verifica'}>Verifica</Btn>
+            </div>
+          </div>
+          <div className="row" style={{ flexWrap: 'wrap', gap: '.8rem', alignItems: 'center', marginTop: '.8rem' }}>
+            <label className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: '.4em', minHeight: '44px' }}>
+              <input type="checkbox" checked={casuale} onChange={e => { setCasuale(e.target.checked); }} />
+              Ordine casuale
+            </label>
+            <Btn small onClick={nuovaSessione}>Ricomincia</Btn>
+            {modo === 'verifica' && !consegnata ? (
+              <Btn variant="primary" disabled={!tot} onClick={() => setConsegnata(true)}>Consegna la verifica ({risposteDate} su {tot} risposte)</Btn>
+            ) : null}
+            {modo === 'verifica' && consegnata ? (
+              <Btn variant="success" onClick={nuovaSessione}>Nuova verifica</Btn>
+            ) : null}
+          </div>
+          <p className="small muted" style={{ marginTop: '.6rem' }}>
+            {modo === 'allenamento'
+              ? 'Allenamento: la risposta si corregge subito, con la spiegazione.'
+              : 'Verifica: il punteggio compare alla consegna. Cambiare argomento ricomincia la sessione.'}
+            {sel !== 'finale' && QUIZ.titoli[Number(sel)] ? (
+              <> {' '}<a className="text-link" href={'../' + QUIZ.titoli[Number(sel)].slug + '/slide.html'}>Ripassa le slide del modulo</a>.</>
+            ) : null}
+          </p>
+        </Card>
+
+        {sel === 'finale' && mancanti.length ? (
+          <Box type="info" title="Moduli in preparazione">
+            <p>Per ora non hanno domande i moduli {mancanti.join(', ')}. Il quiz li include appena le domande vengono pubblicate.</p>
+          </Box>
+        ) : null}
+        {scartate.length ? (
+          <Box type="warn" title="Domande scartate">
+            <p>Alcune domande non si possono usare perché il formato non è corretto:</p>
+            <ul>{scartate.map((s, i) => <li key={i}>modulo {s.modulo}, domanda {s.posizione}: {s.motivo}</li>)}</ul>
+          </Box>
+        ) : null}
+
+        {!tot ? (
+          <Box type="info" title="Nessuna domanda">
+            <p>Per questa scelta non ci sono ancora domande. Scegli un altro argomento.</p>
+          </Box>
+        ) : (
+          <>
+            <Riepilogo items={items} risposte={risposte} moduli={moduliScelti} modo={modo} consegnata={consegnata} />
+            {items.map((x, i) => (
+              <Domanda key={x.chiave + ':' + sessione} item={x} n={i + 1} tot={tot}
+                risposta={risposte[x.chiave]} modo={modo} consegnata={consegnata}
+                onScegli={(k) => scegli(x.chiave, k)} onRiprova={() => riprova(x.chiave)} />
+            ))}
+          </>
+        )}
+      </div>
+    </Pagina>
+  );
+}
+
+render(<App />);
+</script>
+</body>
+</html>

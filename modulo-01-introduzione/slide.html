@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S01 · Introduzione · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/er.js"></script>
+<script src="../assets/caso.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { Box, Chip, Grid, Card, Table, Flow, CompareTwo, ActivityBadge, Code, CommandBox, Kbd,
+        SqlRunner, SqlExercise, MySQLDiff, ER, Rel } = UI;
+
+const SESSIONE_SQLITE3 = `$ sqlite3 suonami.db
+sqlite> .read suonami-sqlite.sql
+sqlite> .read dati.sql
+sqlite> .tables
+sqlite> .schema artista
+sqlite> SELECT count(*) FROM artista;
+sqlite> .quit`;
+const SPIEGA_SQLITE3 = [
+  'Si avvia sqlite3 indicando il file del database. Se il file non esiste, viene creato.',
+  '.read esegue uno script SQL: qui il file con le CREATE TABLE di Suonami.',
+  'Un secondo script con i dati di esempio.',
+  '.tables elenca le tabelle del database.',
+  '.schema mostra il CREATE TABLE di una tabella.',
+  'Una query normale: finisce con il punto e virgola.',
+  '.quit chiude il programma. Il file suonami.db resta sul disco.',
+];
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'SQL con SQLite, nel browser',
+    sottotitolo: 'Si scrive SQL, si preme Esegui e si vede cosa succede su un database vero. Non c\'è niente da installare.',
+    note: ['Prima lezione della dispensa SQL: in tutto sono tredici, dal primo CREATE TABLE alle query della seconda prova.',
+           'Tutto l\'SQL delle slide si esegue nella pagina. Il database è in memoria e si può rompere quanto si vuole: un pulsante lo riporta com\'era.'] },
+
+  { sezione: 'Punto di partenza', titolo: 'Dalla progettazione al database che funziona',
+    contenuto: () => (
+      <div className="stack-lg">
+        <Flow steps={[
+          { label: 'Requisiti', sub: 'il testo del problema' },
+          { label: 'Schema E/R', sub: 'dispensa DBMS, moduli 5-7', color: 'var(--info)' },
+          { label: 'Schema logico', sub: 'dispensa DBMS, moduli 8-10', color: 'var(--accent)' },
+          { label: 'Script SQL', sub: 'questa dispensa', color: 'var(--success)' },
+          { label: 'Database', sub: 'dati e interrogazioni', color: 'var(--success)' },
+        ]} />
+        <p>Nella dispensa DBMS si disegna lo schema. Qui si scrivono le istruzioni che lo trasformano in tabelle vere e si interrogano i dati.</p>
+        <div className="row">
+          <ActivityBadge href={LINK.dbms.modulo(8)} label="DBMS 8 · Modello relazionale" icon="📚" />
+          <ActivityBadge href={LINK.dbms.modulo(10)} label="DBMS 10 · Traduzione" icon="📚" />
+          <ActivityBadge href={LINK.dbms.modulo(13)} label="DBMS 13 · Progettazione fisica" icon="📚" />
+        </div>
+      </div>
+    ),
+    note: ['Questa dispensa parte da dove finisce la progettazione: lo schema logico è già pronto e va trasformato in istruzioni SQL.',
+           'Chi ha bisogno di ripassare chiavi e vincoli trova i moduli 8, 10 e 13 della dispensa DBMS: i link sono qui sotto.'] },
+
+  { sezione: 'Il linguaggio', titolo: 'SQL: un linguaggio, quattro famiglie',
+    contenuto: () => (
+      <Grid cols={4} stretch>
+        <Card tone="info"><h3>DDL</h3><p className="small">Definisce la struttura.</p><p className="mono small">CREATE<br/>ALTER<br/>DROP</p><p className="small muted">Lezioni S02, S03, S04</p></Card>
+        <Card tone="success"><h3>DML</h3><p className="small">Modifica i dati.</p><p className="mono small">INSERT<br/>UPDATE<br/>DELETE</p><p className="small muted">Lezione S05</p></Card>
+        <Card tone="accent"><h3>QL</h3><p className="small">Interroga i dati.</p><p className="mono small">SELECT</p><p className="small muted">Lezioni da S06 a S11</p></Card>
+        <Card tone="purple"><h3>DCL</h3><p className="small">Controlla gli accessi.</p><p className="mono small">GRANT<br/>REVOKE</p><p className="small muted">Lezione S12</p></Card>
+      </Grid>
+    ),
+    note: ['SQL è un solo linguaggio, ma le istruzioni si raggruppano in famiglie: definizione, manipolazione, interrogazione, controllo.',
+           'Alcuni testi mettono SELECT dentro il DML; qui si tiene a parte perché occupa metà del corso.',
+           'La tabella dice anche in quale lezione si incontra ogni famiglia.'] },
+
+  { sezione: 'Il linguaggio', titolo: 'SQLite e MySQL',
+    contenuto: () => (
+      <div className="stack">
+        <CompareTwo
+          left={{ title: 'SQLite', color: 'var(--info)', points: ['Un solo file, nessun server', 'È una libreria dentro l\'applicazione', 'App mobili, prototipi, strumenti locali'] }}
+          right={{ title: 'MySQL', color: 'var(--accent)', points: ['Un server a parte, con i client che si collegano', 'Molti utenti insieme, permessi con GRANT', 'È il DBMS dei siti web in PHP'] }} />
+        <Box type="info" title="Perché si parte da SQLite">
+          Funziona nel browser e non richiede installazioni. Il linguaggio è lo stesso: dove MySQL scrive in modo diverso lo trovi in un riquadro dedicato.
+        </Box>
+      </div>
+    ),
+    note: ['SQLite è il DBMS più diffuso al mondo: è dentro telefoni, browser e molte applicazioni.',
+           'MySQL è il server che si incontra nei progetti web e nelle tracce d\'esame con pagina PHP. Il linguaggio SQL è lo stesso per il 90% dei casi.',
+           'Tutto ciò che cambia lo mostriamo con il riquadro «Differenze MySQL», così si capisce subito cosa è standard e cosa è del singolo DBMS.'] },
+
+  { sezione: 'Il linguaggio', titolo: 'Un database: un file o un server',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`-- Non c'è niente da creare:
+-- il database è il file suonami.db
+sqlite3 suonami.db`}
+        mysql={`CREATE DATABASE suonami;
+USE suonami;`}
+        note="SQLite crea il database aprendo il file. MySQL ha un server con tanti database: si creano con CREATE DATABASE e si scelgono con USE." />
+    ),
+    note: ['Primo esempio di riquadro «Differenze MySQL»: a sinistra quello che si fa con SQLite, a destra con MySQL.',
+           'In SQLite il database è un file: si copia, si manda per mail, si apre con DB Browser. In MySQL il database vive dentro un server.'] },
+
+  { sezione: 'Strumenti', titolo: 'Gli strumenti del corso',
+    contenuto: () => (
+      <Grid cols={3} stretch>
+        <Card tone="accent"><h3>Esecutore nelle slide</h3><p className="small">SQLite compilato per il browser. Niente da installare.</p></Card>
+        <Card tone="accent"><h3>Laboratorio</h3><p className="small">Una pagina per scrivere SQL libero su Suonami, Biblioteca, Torneo o un database vuoto.</p></Card>
+        <Card tone="info"><h3>DB Browser for SQLite</h3><p className="small">Programma con interfaccia grafica: apre i file .db e permette di scrivere query.</p></Card>
+        <Card tone="info"><h3>sqlite3</h3><p className="small">Il programma a riga di comando. Utile per eseguire script.</p></Card>
+        <Card tone="success"><h3>XAMPP e phpMyAdmin</h3><p className="small">MySQL in locale, con una pagina web per gestirlo. Serve per i progetti con PHP.</p></Card>
+        <Card tone="success"><h3>Schemio</h3><p className="small">Disegna lo schema E/R ed esporta lo script SQL da eseguire qui.</p></Card>
+      </Grid>
+    ),
+    note: ['I primi due strumenti bastano per tutto il corso. Gli altri servono a casa o in laboratorio, quando si lavora con file veri.',
+           'DB Browser for SQLite è il programma grafico che si usa per aprire un file .db e guardare le tabelle senza scrivere codice.',
+           'XAMPP e phpMyAdmin compaiono quando si passa a MySQL per le pagine web.'] },
+
+  { sezione: 'Strumenti', titolo: 'Installare sqlite3 e DB Browser',
+    contenuto: () => (
+      <Grid cols={3} stretch>
+        <Card tone="info"><h3>Windows</h3>
+          <CommandBox label="sqlite3" cmd="winget install SQLite.SQLite" />
+          <CommandBox label="DB Browser" cmd="winget install DBBrowserForSQLite.DBBrowserForSQLite" />
+        </Card>
+        <Card tone="info"><h3>macOS</h3>
+          <CommandBox label="sqlite3" cmd="brew install sqlite" />
+          <CommandBox label="DB Browser" cmd="brew install --cask db-browser-for-sqlite" />
+        </Card>
+        <Card tone="info"><h3>Linux (Debian, Ubuntu)</h3>
+          <CommandBox label="sqlite3 e DB Browser" cmd="sudo apt install sqlite3 sqlitebrowser" />
+        </Card>
+      </Grid>
+    ),
+    note: ['Un riquadro per comando, con il tasto Copia. Su macOS sqlite3 c\'è già: il comando serve solo per avere l\'ultima versione.',
+           'Chi non vuole installare niente può usare solo l\'esecutore nelle slide e il laboratorio.'] },
+
+  { sezione: 'Strumenti', titolo: 'Una sessione con sqlite3',
+    contenuto: () => (
+      <div className="stack">
+        <Code title="shell" lang="shell" code={SESSIONE_SQLITE3} reveal explain={SPIEGA_SQLITE3} />
+        <p className="small muted">I comandi che cominciano con il punto sono del programma sqlite3, non SQL: non vogliono il punto e virgola.</p>
+      </div>
+    ),
+    note: ['Con la freccia destra si rivela una riga alla volta. Gli script suonami-sqlite.sql e dati.sql si scaricano dalla cartella sql/ del sito.',
+           'Sottolineare la differenza: .tables e .schema sono comandi di sqlite3; SELECT è SQL e chiude con il punto e virgola.'] },
+
+  { sezione: 'Il caso di studio', titolo: 'Suonami: una piattaforma di streaming musicale',
+    contenuto: () => (
+      <div className="stack">
+        <ER model={window.CASO.suonami.concettuale} height={470} caption="Schema E/R di Suonami" />
+        <div className="row"><Chip>24 artisti</Chip><Chip color="info">20 album</Chip><Chip color="info">42 brani</Chip><Chip color="success">25 utenti</Chip><Chip color="success">12 playlist</Chip></div>
+      </div>
+    ),
+    note: ['Tutte le lezioni usano Suonami: artisti (solisti o gruppi), album, brani, generi ad albero, utenti che si seguono, playlist e ascolti.',
+           'I dati sono inventati. Lo schema completo e la sua costruzione sono nella dispensa DBMS, modulo 7.'] },
+
+  { sezione: 'Il caso di studio', titolo: 'Le dodici tabelle di Suonami',
+    contenuto: () => (
+      <div className="stack">
+        <Rel tables={window.CASO.suonami.logico.tabelle} />
+        <div className="row">
+          <ActivityBadge href={LINK.dbms.modulo(10)} label="Come si ottiene dallo schema E/R" icon="📚" />
+        </div>
+      </div>
+    ),
+    note: ['Questo è lo schema logico che verrà trasformato in SQL: chiave primaria sottolineata, chiavi esterne in corsivo, con le frecce verso la tabella riferita.',
+           'Da tenere sott\'occhio: brano ha la chiave composta (id_album, numero), e contiene e ascolta puntano a quella coppia.'] },
+
+  { sezione: 'Prime istruzioni', titolo: 'Scrivere SQL: le prime regole',
+    contenuto: () => (
+      <div className="stack">
+        <ul>
+          <li>Ogni istruzione finisce con il punto e virgola.</li>
+          <li>Le parole chiave si possono scrivere in maiuscolo o minuscolo: per leggibilità, in maiuscolo.</li>
+          <li>I testi stanno tra apici singoli: <span className="mono">'GB'</span>. I nomi di tabelle e colonne no.</li>
+          <li>Un commento comincia con due trattini e arriva a fine riga.</li>
+        </ul>
+        <SqlRunner id="s01-regole" title="le prime regole" db="suonami"
+          sql={`-- Gli artisti di un solo paese
+SELECT nome_arte, paese
+FROM artista
+WHERE paese = 'GB';`} />
+      </div>
+    ),
+    note: ['Quattro regole bastano per cominciare. Si possono provare subito: cambiare GB in JP e rieseguire.',
+           'Gli spazi e le andate a capo non contano: si scrive su più righe solo per leggere meglio.'] },
+
+  { sezione: 'Prime istruzioni', titolo: 'Come si usa l\'esecutore',
+    contenuto: () => (
+      <div className="stack">
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Esegui</h3><p className="small">Il pulsante, oppure <Kbd>Ctrl</Kbd> + <Kbd>Invio</Kbd> mentre scrivi.</p></Card>
+          <Card tone="success"><h3>Ripristina database</h3><p className="small">Ricrea il database dai dati iniziali. Ogni esecutore ha il suo.</p></Card>
+          <Card tone="info"><h3>Schema</h3><p className="small">Mostra a lato tabelle e colonne, con chiavi primarie ed esterne.</p></Card>
+        </Grid>
+        <SqlRunner id="s01-ripristina" title="prova a rompere tutto" db="suonami"
+          sql={`DELETE FROM ascolta;
+SELECT count(*) AS ascolti_rimasti FROM ascolta;`} />
+      </div>
+    ),
+    note: ['Esperimento da fare in classe: si cancella una tabella intera, si vede il risultato, poi si preme Ripristina database e tutto torna com\'era.',
+           'Ogni esecutore della pagina ha un database suo, ricreato dai dati iniziali. Cancellare qui non tocca gli altri esercizi.'] },
+
+  { sezione: 'Prime istruzioni', titolo: 'La prima query',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s01-prima" title="prima query" db="suonami" maxRows={6} showSchema
+          sql={`SELECT * FROM artista;`} />
+        <p className="small muted">L'asterisco significa «tutte le colonne». Il risultato è una tabella: una riga per artista, una colonna per attributo.</p>
+      </div>
+    ),
+    note: ['SELECT * FROM tabella è la query più semplice: tutte le righe e tutte le colonne.',
+           'Il risultato mostra solo le prime righe per brevità; sotto compare il numero totale. Il pulsante Schema fa comparire a lato la struttura delle tabelle.'] },
+
+  { sezione: 'Prime istruzioni', titolo: 'Leggere un errore',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s01-errore" title="tabella sbagliata" db="suonami"
+          sql={`SELECT * FROM artisti;`} />
+        <Box type="tip" title="Come si legge">
+          Il messaggio dice che cosa non va; sotto compare quello originale di SQLite, utile quando si cerca in rete. Qui la tabella si chiama <span className="mono">artista</span>, al singolare.
+        </Box>
+      </div>
+    ),
+    note: ['Gli errori sono normali: si imparano a leggere. L\'esecutore li traduce in italiano e mostra anche il messaggio originale.',
+           'Chiedere agli studenti di correggere la query e rieseguirla.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1: Contare le righe',
+    contenuto: () => (
+      <SqlExercise n={1} id="s01-es1" db="suonami"
+        text="Quanti utenti ci sono nella piattaforma? Scrivi una query che restituisce il numero di righe della tabella utente."
+        hints={['Per contare le righe esiste la funzione count.', 'count(*) conta tutte le righe della tabella indicata dopo FROM.']}
+        solution={`SELECT count(*) FROM utente;`} />
+    ),
+    note: 'Prima verifica: si scrive una query, si preme Esegui e l\'esecutore dice se il risultato coincide con quello atteso. I suggerimenti si aprono uno alla volta.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2: Leggere una tabella',
+    contenuto: () => (
+      <SqlExercise n={2} id="s01-es2" db="suonami" maxRows={5}
+        text="Mostra tutte le colonne e tutte le righe della tabella genere. Poi guarda la colonna genere_padre: che cosa c'è nelle righe dei generi principali?"
+        hints={['Per tutte le colonne si usa l\'asterisco.']}
+        solution={`SELECT * FROM genere;`} />
+    ),
+    note: 'Si legge una tabella intera. Nel risultato la colonna genere_padre ha alcuni valori NULL: sono i generi radice (Pop, Rock, Hip hop, Elettronica, Jazz), cioè cinque. Il NULL si approfondisce nella lezione sulle interrogazioni.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3: Correggere un errore',
+    contenuto: () => (
+      <SqlExercise n={3} id="s01-es3" db="suonami" maxRows={5}
+        text="La query seguente ha un errore di sintassi. Esegui, leggi il messaggio, correggi: devi ottenere l'elenco di tutti gli album."
+        hints={['Il messaggio indica la parola vicino alla quale SQLite si è fermato.']}
+        sql={`SELEC * FROM album;`}
+        solution={`SELECT * FROM album;`} />
+    ),
+    note: 'L\'errore è una parola chiave scritta male. Il messaggio nomina proprio la parola sbagliata: la lezione è che si legge, non si indovina.' },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>SQL ha quattro famiglie: DDL, DML, QL, DCL.</li>
+          <li>SQLite è un file; MySQL è un server. Il linguaggio è quasi lo stesso e le differenze stanno in un riquadro.</li>
+          <li>L'esecutore si usa con Ctrl+Invio; Ripristina database rimette tutto a posto.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz della lezione.</p><ActivityBadge href="../quiz/quiz.html?modulo=1" label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">La teoria corrispondente.</p><ActivityBadge href={LINK.dbms.modulo(8)} label="Modulo 8" icon="📚" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Si creano le tabelle.</p><ActivityBadge href="../modulo-02-ddl-tabelle/slide.html" stesso label="Lezione S02" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: 'Tre punti da ricordare e tre collegamenti: il quiz della lezione, la teoria nella dispensa DBMS e la lezione successiva, in cui si scrive il primo CREATE TABLE.' },
+];
+
+Deck.mount(slides, { modulo: 'S01', nome: 'Introduzione', sottotitolo: 'SQL con SQLite, nel browser', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>

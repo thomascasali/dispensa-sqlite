@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modulo 9 · Subquery e insiemi · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { Box, Grid, Card, Table, ActivityBadge, Quiz } = UI;
+const { SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'Subquery e insiemi',
+    sottotitolo: 'Una query dentro un\'altra, e il modo di combinare i risultati di più query.',
+    note: ['Fin qui ogni domanda si risolveva con una sola SELECT. Ci sono domande che ne richiedono due: prima si calcola un valore, poi lo si usa.',
+           'Il modulo ha due parti: le subquery (scalari, IN, EXISTS, correlate, nel FROM, la divisione) e gli operatori tra insiemi (UNION, INTERSECT, EXCEPT).'] },
+
+  { sezione: 'Subquery', titolo: 'Dove può stare una subquery',
+    contenuto: () => (
+      <div className="stack">
+        <p className="lead">Una subquery è una SELECT tra parentesi, dentro un'altra istruzione.</p>
+        <Table head={['Posizione', 'Che cosa restituisce', 'Esempio']} rows={[
+          [<code>WHERE x &gt; (...)</code>, 'un solo valore', 'brani più lunghi della media'],
+          [<code>WHERE x IN (...)</code>, 'una colonna di valori', 'utenti che hanno una playlist'],
+          [<code>WHERE EXISTS (...)</code>, 'esistono o no righe', 'brani mai ascoltati'],
+          [<code>FROM (...) AS t</code>, 'una tabella', 'totale ascolti per utente'],
+        ]} />
+        <Box type="info" title="Si legge dall'interno">Si risolve prima la query più interna, poi quella che la contiene. Fa eccezione la subquery correlata.</Box>
+      </div>
+    ),
+    note: ['Panoramica dei quattro posti dove incontreremo le subquery. Ogni riga della tabella diventa una slide.',
+           'La subquery correlata, cioè quella che dipende dalla riga esterna, ha una slide a parte.'] },
+
+  { sezione: 'Subquery', titolo: 'Subquery scalare',
+    contenuto: () => (
+      <SqlRunner id="s09-scalare" db="suonami" title="più lunghi della media" maxRows={5}
+        sql={`-- 1. il valore che serve
+SELECT AVG(durata_sec) FROM brano;
+
+-- 2. usato come soglia
+SELECT titolo, durata_sec
+FROM brano
+WHERE durata_sec > (SELECT AVG(durata_sec) FROM brano)
+ORDER BY durata_sec DESC;`} />
+    ),
+    note: ['La media è circa 207,6 secondi: 21 brani la superano. Si esegue prima la query interna da sola per vedere il numero.',
+           'Una subquery scalare deve restituire una riga e una colonna. Se ne restituisce di più si ottiene un errore (MySQL) o si usa il primo valore (SQLite): conviene sempre garantire una riga.',
+           'Non si può scrivere WHERE durata_sec > AVG(durata_sec): gli aggregati non stanno nel WHERE.'] },
+
+  { sezione: 'Subquery', titolo: 'Il massimo con la subquery, non con LIMIT',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s09-max" db="suonami" title="album dell'ultimo anno"
+          sql={`SELECT titolo, anno
+FROM album
+WHERE anno = (SELECT MAX(anno) FROM album);`} />
+        <Box type="warn" title="LIMIT 1 taglia i pareggi">ORDER BY anno DESC LIMIT 1 restituirebbe un solo album, ma gli album dell'anno più recente sono due.</Box>
+      </div>
+    ),
+    note: ['Due album sono usciti nell\'ultimo anno presente nei dati: Asincrono e Luce fredda. Con LIMIT 1 se ne perderebbe uno.',
+           'Nelle tracce d\'esame «il più...» va quasi sempre letto come «tutti quelli che hanno il valore massimo». La subquery rispetta i pareggi.'] },
+
+  { sezione: 'Subquery', titolo: 'IN: appartenere a un elenco',
+    contenuto: () => (
+      <SqlRunner id="s09-in" db="suonami" title="artisti con album recenti"
+        sql={`SELECT nome_arte
+FROM artista
+WHERE id_artista IN (SELECT id_artista
+                     FROM album
+                     WHERE anno >= 2024);`} />
+    ),
+    note: ['La subquery produce l\'elenco degli id degli artisti con un album dal 2024 in poi. La query esterna tiene gli artisti presenti nell\'elenco.',
+           'Si ottengono sei artisti. Lo stesso risultato si ottiene con un JOIN, ma qui l\'artista non ha bisogno delle colonne dell\'album: IN esprime meglio l\'intenzione.'] },
+
+  { sezione: 'Subquery', titolo: 'NOT IN e i NULL',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s09-notin" db="suonami" title="generi senza sottogeneri" maxRows={4}
+          sql={`-- Sbagliata: restituisce zero righe
+SELECT nome FROM genere
+WHERE nome NOT IN (SELECT genere_padre FROM genere);
+
+-- Corretta: si escludono i NULL dall'elenco
+SELECT nome FROM genere
+WHERE nome NOT IN (SELECT genere_padre FROM genere
+                   WHERE genere_padre IS NOT NULL);`} />
+        <Box type="danger" title="Trappola">Se l'elenco contiene anche un solo NULL, NOT IN non è mai vero: la query restituisce zero righe, senza errori.</Box>
+      </div>
+    ),
+    note: ['Nei generi i padri delle radici sono NULL. Il confronto «nome diverso da NULL» non è mai vero, quindi nessuna riga passa il filtro.',
+           'Rimedio 1: togliere i NULL dall\'elenco. Rimedio 2, spesso preferibile: usare NOT EXISTS, che non ha questo problema (slide successive).',
+           'Nove generi non hanno sottogeneri: Alternative rock, House, Indie pop, Jazz, Lo-fi, Pop punk, Synth pop, Techno, Trap.'] },
+
+  { sezione: 'Subquery', titolo: 'EXISTS: c\'è almeno una riga?',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s09-exists" db="suonami" title="generi con sottogeneri"
+          sql={`SELECT g.nome
+FROM genere g
+WHERE EXISTS (SELECT 1
+              FROM genere f
+              WHERE f.genere_padre = g.nome);`} />
+        <p className="small muted">Alla subquery non interessano le colonne, solo se restituisce righe: per questo si scrive <code>SELECT 1</code>.</p>
+      </div>
+    ),
+    note: ['EXISTS è vero se la subquery restituisce almeno una riga, falso altrimenti. Si ottengono i cinque generi radice: Pop, Rock, Hip hop, Elettronica e Punk rock.',
+           'Qui la subquery usa g.nome, cioè una colonna della query esterna. È la prima subquery correlata del modulo.'] },
+
+  { sezione: 'Subquery', titolo: 'NOT EXISTS: i brani mai ascoltati',
+    contenuto: () => (
+      <SqlRunner id="s09-notexists" db="suonami" title="brani mai ascoltati" maxRows={6}
+        sql={`SELECT b.titolo
+FROM brano b
+WHERE NOT EXISTS (SELECT 1
+                  FROM ascolta a
+                  WHERE a.id_album = b.id_album
+                    AND a.numero   = b.numero);`} />
+    ),
+    note: ['Diciotto brani non compaiono mai in ascolta. È la domanda «chi non ha...» e la risposta sicura è NOT EXISTS.',
+           'La condizione di correlazione ha due parti perché la chiave del brano è composta.',
+           'Con i JOIN la stessa domanda richiede un LEFT JOIN e un controllo IS NULL: funziona, ma si legge peggio.'] },
+
+  { sezione: 'Correlate', titolo: 'Subquery correlata: il brano preferito di ogni utente',
+    contenuto: () => (
+      <SqlRunner id="s09-correlata" db="suonami" title="il brano più ascoltato di ciascun utente" maxRows={6}
+        sql={`SELECT u.username, b.titolo, a.n_ascolti
+FROM ascolta a
+JOIN utente u ON u.id_utente = a.id_utente
+JOIN brano b  ON b.id_album = a.id_album AND b.numero = a.numero
+WHERE a.n_ascolti = (SELECT MAX(a2.n_ascolti)
+                     FROM ascolta a2
+                     WHERE a2.id_utente = a.id_utente)
+ORDER BY u.username;`} />
+    ),
+    note: ['La subquery dipende dalla riga esterna (a.id_utente): per ogni riga di ascolta il motore ricalcola il massimo di quell\'utente.',
+           'È lo schema «il massimo per gruppo», molto frequente nelle tracce. Restituisce 19 righe, una per ogni utente che ha ascoltato qualcosa.',
+           'Alias diversi (a e a2) sono obbligatori: senza, la subquery non saprebbe a quale riga ci si riferisce.'] },
+
+  { sezione: 'FROM', titolo: 'Subquery nel FROM: una tabella calcolata',
+    contenuto: () => (
+      <SqlRunner id="s09-from" db="suonami" title="utenti sopra la media di ascolti" maxRows={5}
+        sql={`SELECT u.username, t.totale
+FROM (SELECT id_utente, SUM(n_ascolti) AS totale
+      FROM ascolta
+      GROUP BY id_utente) AS t
+JOIN utente u ON u.id_utente = t.id_utente
+WHERE t.totale > (SELECT AVG(totale)
+                  FROM (SELECT SUM(n_ascolti) AS totale
+                        FROM ascolta
+                        GROUP BY id_utente))
+ORDER BY t.totale DESC;`} />
+    ),
+    note: ['Un aggregato di aggregati: prima si sommano gli ascolti per utente, poi si confronta ciascun totale con la media dei totali. La media è circa 60,9.',
+           'Una subquery nel FROM deve avere un alias (qui t) e i nomi delle sue colonne diventano quelli della «tabella».',
+           'Quando una query così diventa lunga, nel modulo sulle CTE si vedrà come scriverla a passi.'] },
+
+  { sezione: 'Subquery', titolo: 'Confrontare coppie di colonne',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s09-coppia" db="suonami" title="brani con un mi piace" maxRows={5}
+          sql={`SELECT titolo
+FROM brano
+WHERE (id_album, numero) IN (SELECT id_album, numero
+                             FROM ascolta
+                             WHERE mi_piace = 1);`} />
+        <p className="small muted">La chiave di <code>brano</code> ha due colonne: si confrontano insieme, come una coppia.</p>
+      </div>
+    ),
+    note: ['Il confronto tra coppie funziona in SQLite e in MySQL. Evita la doppia condizione nell\'EXISTS quando basta sapere se la coppia compare nell\'elenco.',
+           'Sono 16 i brani che hanno ricevuto almeno un mi piace.'] },
+
+  { sezione: 'Divisione', titolo: '«Per tutti»: la divisione',
+    contenuto: () => (
+      <div className="stack">
+        <p className="lead">Domanda: quali playlist contengono <em>tutti</em> i brani dell'album 11 (Mareggiata)?</p>
+        <SqlRunner id="s09-div1" db="suonami" title="divisione con doppio NOT EXISTS"
+          sql={`SELECT p.nome
+FROM playlist p
+WHERE NOT EXISTS (
+  SELECT 1 FROM brano b
+  WHERE b.id_album = 11
+    AND NOT EXISTS (
+      SELECT 1 FROM contiene c
+      WHERE c.id_playlist = p.id_playlist
+        AND c.id_album = b.id_album
+        AND c.numero   = b.numero));`} />
+      </div>
+    ),
+    note: ['SQL non ha un operatore «per ogni». Si riformula la frase: la playlist contiene tutti i brani dell\'album se non esiste un brano dell\'album che la playlist non contiene.',
+           'Da qui il doppio NOT EXISTS. Si legge dall\'interno: il brano b manca dalla playlist p? Se nessun brano manca, la playlist passa.',
+           'Risultato: Estate 2026, l\'unica che contiene entrambi i brani dell\'album Mareggiata.'] },
+
+  { sezione: 'Divisione', titolo: 'La divisione con COUNT',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s09-div2" db="suonami" title="divisione con il conteggio"
+          sql={`SELECT p.nome
+FROM playlist p
+JOIN contiene c ON c.id_playlist = p.id_playlist
+WHERE c.id_album = 11
+GROUP BY p.id_playlist, p.nome
+HAVING COUNT(*) = (SELECT COUNT(*)
+                   FROM brano
+                   WHERE id_album = 11);`} />
+        <Box type="tip" title="Quale scegliere">Il conteggio è più corto da scrivere. Il doppio NOT EXISTS è più generale e non dipende da chiavi senza duplicati.</Box>
+      </div>
+    ),
+    note: ['Stessa risposta in un altro modo: per ogni playlist si contano i brani dell\'album 11 che contiene e si confronta il numero con quanti brani ha l\'album.',
+           'Funziona perché in contiene la stessa coppia (playlist, brano) non può comparire due volte: la chiave primaria lo garantisce. Senza quella garanzia bisognerebbe usare COUNT(DISTINCT ...).',
+           'Con la stessa domanda posta agli utenti e ai loro ascolti il risultato sarebbe vuoto: nessun utente ha ascoltato tutti i brani di un album intero. Un risultato vuoto è una risposta valida.'] },
+
+  { sezione: 'Insiemi', titolo: 'UNION e UNION ALL',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s09-union" db="suonami" title="espliciti oppure lunghi" maxRows={6}
+          sql={`SELECT titolo FROM brano WHERE esplicito = 1
+UNION
+SELECT titolo FROM brano WHERE durata_sec > 280;
+
+SELECT titolo FROM brano WHERE esplicito = 1
+UNION ALL
+SELECT titolo FROM brano WHERE durata_sec > 280;`} />
+        <p className="small muted">UNION elimina i duplicati (8 righe), UNION ALL li conserva (10 righe). Le due query devono avere lo stesso numero di colonne.</p>
+      </div>
+    ),
+    note: ['Gatto nero e Faro spento sono sia espliciti sia più lunghi di 280 secondi: UNION li mostra una volta, UNION ALL due.',
+           'Le colonne si accoppiano per posizione, non per nome. Il nome delle colonne del risultato è quello della prima query.',
+           'UNION ALL è più veloce perché non deve cercare i duplicati: si usa quando si sa che non ce ne sono o quando si vogliono tenere.'] },
+
+  { sezione: 'Insiemi', titolo: 'INTERSECT ed EXCEPT',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s09-except" db="suonami" title="intersezione e differenza" maxRows={4}
+          sql={`-- chi segue e viene seguito
+SELECT id_seguace FROM segue
+INTERSECT
+SELECT id_seguito FROM segue;
+
+-- chi non ha mai ascoltato niente
+SELECT id_utente FROM utente
+EXCEPT
+SELECT id_utente FROM ascolta;`} />
+        <MySQLDiff
+          sqlite={`SELECT id_utente FROM utente\nEXCEPT\nSELECT id_utente FROM ascolta;`}
+          mysql={`-- da MySQL 8.0.31 uguale a SQLite.\n-- Prima: NOT EXISTS oppure LEFT JOIN ... IS NULL`}
+          note="INTERSECT ed EXCEPT sono arrivati in MySQL solo con la versione 8.0.31; MariaDB li ha da prima." />
+      </div>
+    ),
+    note: ['Tredici utenti sia seguono sia sono seguiti; sei utenti non hanno mai ascoltato un brano.',
+           'Gli operatori tra insiemi lavorano su tutta la riga. Per le stesse domande, EXISTS e NOT EXISTS restano la soluzione più portabile.'] },
+
+  { sezione: 'Confronto', titolo: 'La stessa domanda in tre modi',
+    contenuto: () => (
+      <div className="stack">
+        <p>Quali utenti hanno almeno una playlist?</p>
+        <Table mono head={['Con IN', 'Con EXISTS', 'Con JOIN']} rows={[[
+          <pre style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{`SELECT username
+FROM utente
+WHERE id_utente IN
+  (SELECT id_utente
+   FROM playlist);`}</pre>,
+          <pre style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{`SELECT username
+FROM utente u
+WHERE EXISTS
+  (SELECT 1 FROM playlist p
+   WHERE p.id_utente =
+         u.id_utente);`}</pre>,
+          <pre style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{`SELECT DISTINCT username
+FROM utente u
+JOIN playlist p
+  ON p.id_utente =
+     u.id_utente;`}</pre>,
+        ]]} />
+        <Box type="info" title="Il DISTINCT del JOIN">Il JOIN ripete l'utente una volta per playlist (sofia04 ne ha due): senza DISTINCT comparirebbe due volte.</Box>
+      </div>
+    ),
+    note: ['Le tre versioni danno gli stessi 11 utenti. IN ed EXISTS non possono duplicare le righe, il JOIN sì.',
+           'Regola pratica: si usa il JOIN quando servono colonne dell\'altra tabella, IN o EXISTS quando serve solo sapere se la riga esiste.'] },
+
+  { sezione: 'Verifica', titolo: 'Domanda di comprensione',
+    contenuto: () => (
+      <Quiz question="Un elenco prodotto da una subquery contiene un NULL. Che cosa restituisce WHERE x NOT IN (elenco)?"
+        options={['Le righe con x diverso da tutti i valori non NULL', 'Nessuna riga', 'Un errore di sintassi', 'Tutte le righe']} correct={1}
+        explanation="Il confronto con NULL non è mai vero, quindi NOT IN non può essere vero per nessuna riga. NOT EXISTS evita il problema." />
+    ),
+    note: 'Domanda sulla trappola più insidiosa del modulo: la query non dà errore, restituisce solo un risultato vuoto che sembra plausibile.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1',
+    contenuto: () => (
+      <SqlExercise n={1} id="s09-es1" db="suonami"
+        text="Titolo e durata dei brani più corti della durata media di tutti i brani."
+        hints={['La soglia è una subquery scalare.']}
+        solution={`SELECT titolo, durata_sec
+FROM brano
+WHERE durata_sec < (SELECT AVG(durata_sec) FROM brano);`} />
+    ),
+    note: ['Il primo è una subquery scalare, il secondo un NOT EXISTS: i due strumenti di base.',
+           'Il risultato del secondo è di 6 utenti. Chi usa NOT IN con la subquery su ascolta ottiene lo stesso risultato perché la colonna non ha NULL, ma conviene abituarsi a NOT EXISTS.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2',
+    contenuto: () => (
+      <SqlExercise n={2} id="s09-es2" db="suonami"
+        text="Username degli utenti che non hanno mai ascoltato nessun brano."
+        hints={['Per ogni utente cerchi se esiste una riga in ascolta.', 'NOT EXISTS, con la condizione sull\'utente.']}
+        solution={`SELECT u.username
+FROM utente u
+WHERE NOT EXISTS (SELECT 1 FROM ascolta a WHERE a.id_utente = u.id_utente);`} />
+    ),
+    note: ['Il primo è una subquery scalare, il secondo un NOT EXISTS: i due strumenti di base.',
+           'Il risultato del secondo è di 6 utenti. Chi usa NOT IN con la subquery su ascolta ottiene lo stesso risultato perché la colonna non ha NULL, ma conviene abituarsi a NOT EXISTS.'] },
+
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3',
+    contenuto: () => (
+      <SqlExercise n={3} id="s09-es3" db="suonami"
+        text="Per ogni album, il titolo dell'album e il titolo del suo brano più lungo (se due brani hanno la stessa durata massima, mostrali entrambi)."
+        hints={['Subquery correlata: il massimo della durata nello stesso album.']}
+        solution={`SELECT a.titolo AS album, b.titolo AS brano
+FROM album a
+JOIN brano b ON b.id_album = a.id_album
+WHERE b.durata_sec = (SELECT MAX(b2.durata_sec)
+                    FROM brano b2
+                    WHERE b2.id_album = a.id_album);`} />
+    ),
+    note: ['Il 3 è il «massimo per gruppo», il 4 una query sulla relazione ricorsiva dei generi.',
+           'Per il 4 si ottengono nove generi. Chi usa NOT IN senza escludere i NULL ottiene zero righe: ricollegarsi alla slide sulla trappola.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4',
+    contenuto: () => (
+      <SqlExercise n={4} id="s09-es4" db="suonami"
+        text="Nome dei generi che non hanno sottogeneri."
+        hints={['Serve un NOT EXISTS sulla stessa tabella genere, con due alias.', 'Il sottogenere ha genere_padre uguale al nome del genere.']}
+        solution={`SELECT g.nome
+FROM genere g
+WHERE NOT EXISTS (SELECT 1 FROM genere f WHERE f.genere_padre = g.nome);`} />
+    ),
+    note: ['Il 3 è il «massimo per gruppo», il 4 una query sulla relazione ricorsiva dei generi.',
+           'Per il 4 si ottengono nove generi. Chi usa NOT IN senza escludere i NULL ottiene zero righe: ricollegarsi alla slide sulla trappola.'] },
+
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 5',
+    contenuto: () => (
+      <SqlExercise n={5} id="s09-es5" db="suonami"
+        text="Nome delle playlist che contengono tutti i brani dell'album con id 18."
+        hints={['Divisione: o doppio NOT EXISTS, o confronto tra conteggi.', 'L\'album ha due brani.']}
+        solution={`SELECT p.nome
+FROM playlist p
+WHERE NOT EXISTS (
+  SELECT 1 FROM brano b
+  WHERE b.id_album = 18
+    AND NOT EXISTS (
+      SELECT 1 FROM contiene c
+      WHERE c.id_playlist = p.id_playlist
+      AND c.id_album = b.id_album
+      AND c.numero   = b.numero));`} />
+    ),
+    note: ['Il 5 è la divisione, con una sola playlist che soddisfa la condizione: Jazz per il prof.',
+           'Il 6 combina EXCEPT e IN. Su MySQL anteriore alla 8.0.31 si risolverebbe con due condizioni, una IN e una NOT EXISTS.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 6',
+    contenuto: () => (
+      <SqlExercise n={6} id="s09-es6" db="suonami"
+        text="Username degli utenti che hanno almeno una playlist ma non hanno mai ascoltato nessun brano."
+        hints={['Due insiemi di id da sottrarre: EXCEPT.', 'Poi si passa dall\'id allo username.']}
+        solution={`SELECT username
+FROM utente
+WHERE id_utente IN (SELECT id_utente FROM playlist
+                  EXCEPT
+                  SELECT id_utente FROM ascolta);`} />
+    ),
+    note: ['Il 5 è la divisione, con una sola playlist che soddisfa la condizione: Jazz per il prof.',
+           'Il 6 combina EXCEPT e IN. Su MySQL anteriore alla 8.0.31 si risolverebbe con due condizioni, una IN e una NOT EXISTS.'] },
+
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>Una subquery può restituire un valore, un elenco, un sì o no, o una tabella.</li>
+          <li>Per «mai» e «non ha» si usa NOT EXISTS; NOT IN si rompe se l'elenco contiene NULL.</li>
+          <li>«Per tutti» si scrive con il doppio NOT EXISTS oppure confrontando i conteggi.</li>
+          <li>UNION, INTERSECT ed EXCEPT combinano i risultati di due query con le stesse colonne.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz del modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=9" stesso label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">Unione e differenza in algebra.</p><ActivityBadge href={LINK.dbms.modulo(12)} label="Modulo 12" icon="📘" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Funzioni su stringhe, date e valori.</p><ActivityBadge href="../modulo-10-funzioni/slide.html" stesso label="Modulo 10" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['Quattro punti. Il secondo e il terzo sono gli schemi che tornano di più nelle tracce di seconda prova.',
+           'Prossimo modulo: funzioni su testi, date e valori mancanti, per rendere leggibili i risultati.'] },
+];
+
+Deck.mount(slides, { modulo: 9, nome: 'Subquery e insiemi', sottotitolo: 'Subquery, EXISTS, divisione, UNION', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>

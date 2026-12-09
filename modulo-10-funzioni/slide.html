@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modulo 10 · Funzioni · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { Box, Grid, Card, Table, ActivityBadge, Quiz } = UI;
+const { SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'Funzioni',
+    sottotitolo: 'Testi, date, condizioni e valori mancanti: rendere leggibili i risultati.',
+    note: ['Finora le query hanno restituito i dati come sono memorizzati. Con le funzioni si trasformano: si compone un nome, si estrae un anno, si decide un\'etichetta.',
+           'Le funzioni sono il punto in cui i dialetti SQL si distanziano di più. Ogni slide che lo richiede ha un riquadro con la versione MySQL.',
+           'Le funzioni di questo modulo operano su una riga alla volta, a differenza degli aggregati del modulo 8.'] },
+
+  { sezione: 'Stringhe', titolo: 'Comporre e cambiare i testi',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-concat" db="suonami" title="nome completo" maxRows={4}
+          sql={`SELECT nome || ' ' || cognome AS nome_completo,
+       upper(cognome)          AS cognome_maiuscolo,
+       length(nome || cognome) AS lettere
+FROM solista;`} />
+        <MySQLDiff
+          sqlite={`SELECT nome || ' ' || cognome\nFROM solista;`}
+          mysql={`SELECT CONCAT(nome, ' ', cognome)\nFROM solista;`}
+          note="In MySQL || è l'operatore OR: concatenare richiede CONCAT. Per contare le lettere si usa CHAR_LENGTH: LENGTH conta i byte." />
+      </div>
+    ),
+    note: ['|| concatena. Se uno dei due pezzi è NULL il risultato è NULL, in SQLite come in MySQL con CONCAT.',
+           'upper e lower cambiano le maiuscole, length conta i caratteri. In MySQL length conta i byte: una «è» ne vale due.',
+           'Dopo aver eseguito, provare a togliere uno spazio dalla stringa tra apici e osservare il risultato.'] },
+
+  { sezione: 'Stringhe', titolo: 'Estrarre e sostituire',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-substr" db="suonami" title="substr, instr, replace" maxRows={5}
+          sql={`SELECT nome_arte,
+       substr(nome_arte, 1, 3)                         AS sigla,
+       instr(nome_arte, ' ')                           AS posizione_spazio,
+       substr(nome_arte, 1, instr(nome_arte, ' ') - 1) AS prima_parola,
+       replace(nome_arte, ' ', '_')                    AS slug
+FROM artista
+WHERE instr(nome_arte, ' ') > 0;`} />
+        <p className="small muted"><code>substr(testo, inizio, quanti)</code>: la prima lettera è in posizione 1. <code>instr</code> restituisce 0 se non trova nulla.</p>
+      </div>
+    ),
+    note: ['Le tre funzioni lavorano insieme: instr trova lo spazio, substr taglia fino a lì, replace sostituisce un carattere con un altro.',
+           'Il WHERE esclude gli artisti con un nome d\'arte di una sola parola (come Kilowatt): senza, substr riceverebbe una lunghezza -1.',
+           'In MySQL substr si chiama anche SUBSTRING, instr è uguale, replace è uguale.'] },
+
+  { sezione: 'Stringhe', titolo: 'Ritagliare una parte di un indirizzo',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-email" db="suonami" title="dominio dell'email" maxRows={4}
+          sql={`SELECT username,
+       email,
+       substr(email, instr(email, '@') + 1) AS dominio
+FROM utente;`} />
+        <Box type="tip" title="Il trucco">Si trova il carattere separatore con instr, poi si taglia prima o dopo di quella posizione.</Box>
+      </div>
+    ),
+    note: ['Stesso schema della slide precedente applicato a un caso concreto: estrarre il dominio dall\'email.',
+           'Tutti gli indirizzi di Suonami finiscono in example.org. Con dati reali si userebbe questa query per contare gli utenti per dominio.',
+           'Per cercare un testo senza estrarlo si usa LIKE, già visto nelle interrogazioni su una tabella.'] },
+
+  { sezione: 'Date', titolo: 'Le date sono testo nel formato ISO',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-date" db="suonami" title="parti di una data" maxRows={4}
+          sql={`SELECT data_iscrizione,
+       strftime('%Y', data_iscrizione) AS anno,
+       strftime('%m', data_iscrizione) AS mese,
+       strftime('%d/%m/%Y', data_iscrizione) AS all_italiana
+FROM utente;`} />
+        <Box type="info" title="Formato AAAA-MM-GG">In SQLite una data è una stringa. Con questo formato l'ordine alfabetico coincide con quello cronologico, quindi <code>WHERE data_nascita &gt;= '2000-01-01'</code> funziona.</Box>
+      </div>
+    ),
+    note: ['SQLite non ha un tipo data: usa testo, numeri o giorni giuliani. Il formato ISO con anno per primo è l\'unico che si ordina e si confronta bene.',
+           'strftime estrae e riformatta: %Y anno, %m mese, %d giorno, %H ora, %M minuti, %S secondi.',
+           'Con il formato italiano GG/MM/AAAA il confronto tra stringhe sbaglierebbe: il 02/01 viene prima del 03/12, anche se è dell\'anno dopo.'] },
+
+  { sezione: 'Date', titolo: 'Sommare e sottrarre date',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-calcoli" db="suonami" title="calcoli con le date" maxRows={4}
+          sql={`SELECT data_iscrizione,
+       date(data_iscrizione, '+1 year')  AS rinnovo,
+       date(data_iscrizione, '-7 days')  AS una_settimana_prima,
+       date('2026-12-01', 'start of month', '+1 month', '-1 day') AS fine_mese,
+       CAST(julianday('2026-12-01') - julianday(data_iscrizione) AS INTEGER) AS giorni_di_iscrizione
+FROM utente;`} />
+        <MySQLDiff
+          sqlite={`date(data_iscrizione, '+1 year')\njulianday(a) - julianday(b)`}
+          mysql={`DATE_ADD(data_iscrizione, INTERVAL 1 YEAR)\nDATEDIFF(a, b)`}
+          note="SQLite usa modificatori testuali ('+1 year'); MySQL ha INTERVAL e funzioni dedicate." />
+      </div>
+    ),
+    note: ['date() accetta dei modificatori dopo la data: +1 year, -7 days, start of month. Si possono concatenare, come nel calcolo dell\'ultimo giorno del mese.',
+           'Per una differenza in giorni si convertono le date in giorni giuliani con julianday e si sottrae. CAST toglie la parte decimale.',
+           'Le query con una data di riferimento scritta nel testo danno sempre lo stesso risultato. Con date(\'now\') il risultato dipende da quando si esegue.'] },
+
+  { sezione: 'Date', titolo: 'L\'età di un utente',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-eta" db="suonami" title="età alla data di riferimento" maxRows={4}
+          sql={`SELECT username, data_nascita,
+       CAST((julianday('2026-12-01') - julianday(data_nascita)) / 365.25 AS INTEGER) AS eta
+FROM utente
+ORDER BY eta DESC;`} />
+        <MySQLDiff
+          sqlite={`CAST((julianday(date('now'))\n  - julianday(data_nascita)) / 365.25 AS INTEGER)`}
+          mysql={`TIMESTAMPDIFF(YEAR, data_nascita, CURDATE())`}
+          note="La data corrente è date('now') in SQLite e CURDATE() in MySQL. Qui la data è fissa, perché il risultato non cambi." />
+      </div>
+    ),
+    note: ['Si divide la differenza in giorni per 365,25 (l\'anno medio con i bisestili) e si tiene la parte intera. Può sbagliare di un giorno attorno al compleanno: per le fasce d\'età è accettabile.',
+           'Il più anziano è prof_rossi con 47 anni, poi due utenti di 22.',
+           'MySQL ha una funzione apposta, TIMESTAMPDIFF, che conta gli anni compiuti senza approssimazioni.'] },
+
+  { sezione: 'Date', titolo: 'Raggruppare per anno',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-anno" db="suonami" title="iscritti per anno"
+          sql={`SELECT strftime('%Y', data_iscrizione) AS anno,
+       COUNT(*)                         AS iscritti
+FROM utente
+GROUP BY anno
+ORDER BY anno;`} />
+        <MySQLDiff
+          sqlite={`strftime('%Y', data_iscrizione)`}
+          mysql={`YEAR(data_iscrizione)\nDATE_FORMAT(data_iscrizione, '%Y')`}
+          note="MySQL ha YEAR(), MONTH(), DAY() e DATE_FORMAT, che usa codici simili ma non identici a strftime." />
+      </div>
+    ),
+    note: ['Si raggruppa sul valore calcolato dalla funzione: è l\'unica via per ottenere «per anno» da una data completa.',
+           'Il risultato: 7 iscritti nel 2021, 4 nel 2022, 5 nel 2023, 5 nel 2025 e 4 nel 2026. Il 2024 non compare perché non ci sono iscrizioni.',
+           'Nel GROUP BY SQLite accetta l\'alias anno; MySQL lo accetta ugualmente, altri sistemi no.'] },
+
+  { sezione: 'CASE', titolo: 'CASE: scegliere un valore secondo una condizione',
+    contenuto: () => (
+      <SqlRunner id="s10-case" db="suonami" title="fasce di durata" maxRows={6}
+        sql={`SELECT titolo, durata_sec,
+       CASE
+         WHEN durata_sec < 150 THEN 'breve'
+         WHEN durata_sec < 240 THEN 'media'
+         ELSE 'lunga'
+       END AS fascia
+FROM brano
+ORDER BY durata_sec;`} />
+    ),
+    note: ['CASE valuta le condizioni dall\'alto e si ferma alla prima vera. Per questo la seconda condizione non ha bisogno di ripetere «maggiore o uguale a 150».',
+           'Senza ELSE, i valori che non rientrano in nessuna condizione diventano NULL.',
+           'CASE vale in SQLite e in MySQL con la stessa sintassi.'] },
+
+  { sezione: 'CASE', titolo: 'CASE dentro un aggregato',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-case2" db="suonami" title="conteggio per fascia"
+          sql={`SELECT SUM(CASE WHEN durata_sec < 150 THEN 1 ELSE 0 END)                    AS brevi,
+       SUM(CASE WHEN durata_sec >= 150 AND durata_sec < 240 THEN 1 ELSE 0 END) AS medi,
+       SUM(CASE WHEN durata_sec >= 240 THEN 1 ELSE 0 END)                   AS lunghi
+FROM brano;`} />
+        <p className="small muted">Ogni brano vale 1 nella sua fascia e 0 nelle altre: sommando si ottiene un conteggio condizionale, tutto in una riga.</p>
+      </div>
+    ),
+    note: ['Il risultato è 5, 29 e 8. È la stessa distribuzione che si otterrebbe con un GROUP BY sulla fascia, ma disposta in colonne anziché in righe.',
+           'Il trucco SUM(CASE ...) è molto usato nei report: permette di avere più conteggi diversi in una sola passata sulla tabella.'] },
+
+  { sezione: 'NULL', titolo: 'COALESCE: un valore al posto del NULL',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-coalesce" db="suonami" title="anni nel gruppo" maxRows={6}
+          sql={`SELECT id_solista, id_gruppo, dal,
+       COALESCE(al, 'in corso')  AS fino_al,
+       COALESCE(al, 2026) - dal  AS anni
+FROM membro
+ORDER BY anni DESC;`} />
+        <Box type="info" title="Come funziona">COALESCE(a, b, c...) restituisce il primo valore che non è NULL. IFNULL(a, b) è la versione a due argomenti, presente anche in MySQL.</Box>
+      </div>
+    ),
+    note: ['Per chi è ancora nel gruppo la colonna al è NULL. COALESCE sostituisce il valore mancante: nel testo con una scritta, nel calcolo con un anno di riferimento.',
+           'COALESCE è standard SQL e funziona ovunque. IFNULL è più breve ma meno portabile.',
+           'Attenzione a non mescolare i tipi senza motivo: in SQLite la colonna del risultato può contenere sia testo sia numeri, in altri sistemi sarebbe un errore.'] },
+
+  { sezione: 'Tipi', titolo: 'CAST e i tipi di SQLite',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-cast" db="suonami" title="tipi e conversioni"
+          sql={`SELECT typeof(1) AS intero, typeof(1.5) AS reale, typeof('1') AS testo, typeof(NULL) AS nullo,
+       7 / 2    AS divisione_intera,
+       7 / 2.0  AS divisione_reale,
+       '10' < '9'                                 AS testo_confronto,
+       CAST('10' AS INTEGER) < CAST('9' AS INTEGER) AS numeri_confronto;`} />
+        <MySQLDiff
+          sqlite={`SELECT 7 / 2;           -- 3\nSELECT CAST(x AS INTEGER);`}
+          mysql={`SELECT 7 / 2;           -- 3.5000\nSELECT 7 DIV 2;         -- 3\nSELECT CAST(x AS SIGNED);`}
+          note="In MySQL l'operatore / dà sempre un decimale; la divisione intera è DIV. CAST ha un elenco di tipi più ristretto e diverso." />
+      </div>
+    ),
+    note: ['In SQLite il tipo è del valore, non della colonna. typeof lo mostra. Due interi divisi danno un intero: 7 / 2 vale 3.',
+           'Per ottenere i decimali basta che uno dei due sia reale: 7 / 2.0. Oppure CAST(x AS REAL).',
+           'Il confronto tra testi è alfabetico: «10» viene prima di «9». Per confrontare come numeri si converte con CAST.'] },
+
+  { sezione: 'Tipi', titolo: 'Formattare una durata: minuti e secondi',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s10-mmss" db="suonami" title="durata nel formato m:ss" maxRows={5}
+          sql={`SELECT titolo,
+       durata_sec,
+       (durata_sec / 60) || ':' || printf('%02d', durata_sec % 60) AS durata
+FROM brano
+ORDER BY durata_sec DESC;`} />
+        <MySQLDiff
+          sqlite={`(durata_sec / 60) || ':' ||\n  printf('%02d', durata_sec % 60)`}
+          mysql={`CONCAT(durata_sec DIV 60, ':',\n  LPAD(durata_sec MOD 60, 2, '0'))`}
+          note="printf non esiste in MySQL: per i due zeri iniziali si usa LPAD. Anche qui || diventa CONCAT." />
+      </div>
+    ),
+    note: ['Divisione intera per i minuti, resto (%) per i secondi, printf per mettere lo zero davanti: 412 secondi diventano 6:52.',
+           'Le parentesi attorno a durata_sec / 60 sono necessarie: in SQLite || ha la precedenza sulla divisione. Senza parentesi si ottiene un risultato sbagliato, come 6.',
+           'Provare a toglierle: è un buon modo per ricordare che gli operatori hanno una precedenza.'] },
+
+  { sezione: 'Verifica', titolo: 'Domanda di comprensione',
+    contenuto: () => (
+      <Quiz question="In SQLite, quanto vale SELECT 7 / 2;?"
+        options={['3.5', '3', '4', 'Un errore']} correct={1}
+        explanation="Entrambi gli operandi sono interi, quindi anche il risultato lo è. Per avere 3.5 serve almeno un operando reale: 7 / 2.0." />
+    ),
+    note: 'Domanda breve su un errore che compare nelle query con medie e percentuali: con due colonne intere il risultato perde i decimali senza dare avvisi.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1',
+    contenuto: () => (
+      <SqlExercise n={1} id="s10-es1" db="suonami"
+        text="Mostra lo username in maiuscolo e la sua lunghezza, per gli utenti il cui username ha più di 9 caratteri."
+        hints={['upper() e length().', 'La lunghezza si usa anche nel WHERE.']}
+        solution={`SELECT upper(username) AS username, length(username) AS lunghezza
+FROM utente
+WHERE length(username) > 9;`} />
+    ),
+    note: ['Stringhe e confronto di date ISO. Il secondo esercizio mostra che non serve nessuna funzione per confrontare le date: basta il formato giusto.',
+           'Nel risultato dell\'esercizio 1 compaiono cinque utenti: francesco_t, beatrice_z, gabriele_m, prof_rossi e riccardo.n.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2',
+    contenuto: () => (
+      <SqlExercise n={2} id="s10-es2" db="suonami"
+        text="Nome e cognome dei solisti nati dal 2000 in poi, scritti in una sola colonna separati da uno spazio."
+        hints={['Concatena con ||.', 'Le date ISO si confrontano come testo.']}
+        solution={`SELECT nome || ' ' || cognome AS nome_completo
+FROM solista
+WHERE data_nascita >= '2000-01-01';`} />
+    ),
+    note: ['Stringhe e confronto di date ISO. Il secondo esercizio mostra che non serve nessuna funzione per confrontare le date: basta il formato giusto.',
+           'Nel risultato dell\'esercizio 1 compaiono cinque utenti: francesco_t, beatrice_z, gabriele_m, prof_rossi e riccardo.n.'] },
+
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3',
+    contenuto: () => (
+      <SqlExercise n={3} id="s10-es3" db="suonami"
+        text="Per ogni ora del giorno, in cui c'è stato almeno un ultimo ascolto, mostra l'ora (due cifre) e il numero di righe di ascolta."
+        hints={['L\'ora si estrae con strftime e il formato %H.', 'Raggruppa sul valore calcolato.']}
+        solution={`SELECT strftime('%H', ultimo_ascolto) AS ora, COUNT(*) AS ascolti
+FROM ascolta
+GROUP BY ora;`} />
+    ),
+    note: ['Il 3 combina funzione di data e raggruppamento; il 4 è il calcolo dell\'età visto in slide.',
+           'La soluzione dell\'esercizio 4 deve usare la stessa data di riferimento: con date(\'now\') il risultato cambia col tempo e non si può confrontare.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4',
+    contenuto: () => (
+      <SqlExercise n={4} id="s10-es4" db="suonami"
+        text="Username ed età degli utenti con piano studenti, calcolata al 1 dicembre 2026 (anni compiuti, parte intera)."
+        hints={['Differenza tra julianday delle due date, divisa per 365.25.', 'CAST(... AS INTEGER) per togliere i decimali.']}
+        solution={`SELECT username,
+       CAST((julianday('2026-12-01') - julianday(data_nascita)) / 365.25 AS INTEGER) AS eta
+FROM utente
+WHERE piano = 'studenti';`} />
+    ),
+    note: ['Il 3 combina funzione di data e raggruppamento; il 4 è il calcolo dell\'età visto in slide.',
+           'La soluzione dell\'esercizio 4 deve usare la stessa data di riferimento: con date(\'now\') il risultato cambia col tempo e non si può confrontare.'] },
+
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 5',
+    contenuto: () => (
+      <SqlExercise n={5} id="s10-es5" db="suonami"
+        text="Per ogni album mostra titolo, anno e una colonna periodo: 'storico' se l'anno è prima del 2015, 'recente' dal 2020 in poi, 'intermedio' altrimenti."
+        hints={['CASE con due WHEN e un ELSE.']}
+        solution={`SELECT titolo, anno,
+       CASE
+       WHEN anno < 2015  THEN 'storico'
+       WHEN anno >= 2020 THEN 'recente'
+       ELSE 'intermedio'
+       END AS periodo
+FROM album;`} />
+    ),
+    note: ['CASE e COALESCE, i due strumenti per rendere esplicita una regola.',
+           'Il 6 si può scrivere anche con CASE WHEN al IS NULL THEN 2026 ELSE al END: stessa cosa, più lunga.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 6',
+    contenuto: () => (
+      <SqlExercise n={6} id="s10-es6" db="suonami"
+        text="Per ogni riga di membro mostra id_solista, id_gruppo e gli anni di permanenza nel gruppo; per chi è ancora dentro usa il 2026 come anno finale."
+        hints={['COALESCE(al, 2026) dà l\'anno finale.']}
+        solution={`SELECT id_solista, id_gruppo, COALESCE(al, 2026) - dal AS anni
+FROM membro;`} />
+    ),
+    note: ['CASE e COALESCE, i due strumenti per rendere esplicita una regola.',
+           'Il 6 si può scrivere anche con CASE WHEN al IS NULL THEN 2026 ELSE al END: stessa cosa, più lunga.'] },
+
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>Per i testi: ||, upper, substr, instr, replace. Per le date: strftime, date, julianday.</li>
+          <li>CASE sceglie un valore in base a condizioni; COALESCE sostituisce i NULL.</li>
+          <li>I tipi contano: 7 / 2 vale 3 e '10' &lt; '9' è vero. MySQL cambia il nome di quasi ogni funzione di testo e di data.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz del modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=10" stesso label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">Tipi di dato nei due DBMS.</p><ActivityBadge href={LINK.dbms.modulo(13)} label="Modulo 13" icon="📘" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Viste, CTE e window function.</p><ActivityBadge href="../modulo-11-viste-cte/slide.html" stesso label="Modulo 11" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['Tre punti. Per l\'esame conta soprattutto saper usare CASE, COALESCE e le funzioni di data per raggruppare.',
+           'Il modulo successivo dà un nome alle query che si ripetono (le viste) e le scompone a passi (le CTE).'] },
+];
+
+Deck.mount(slides, { modulo: 10, nome: 'Funzioni', sottotitolo: 'Stringhe, date, CASE, COALESCE, CAST', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>

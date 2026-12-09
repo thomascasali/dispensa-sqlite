@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modulo 8 · Raggruppare · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { Box, Chip, Grid, Card, Table, Flow, ActivityBadge, Quiz } = UI;
+const { SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'Raggruppare',
+    sottotitolo: 'Contare, sommare, fare medie e classifiche: da molte righe a pochi numeri.',
+    note: ['Nel modulo precedente i JOIN hanno messo insieme le tabelle. Qui si fa il passo opposto: da molte righe si ricavano pochi numeri.',
+           'Tutto il modulo gira su Suonami. Ogni esempio si può eseguire e modificare direttamente nella slide.',
+           'Ordine di lavoro: funzioni di aggregazione, GROUP BY, HAVING, i NULL, le classifiche e infine gli esercizi in stile traccia d\'esame.'] },
+
+  { sezione: 'Aggregati', titolo: 'Una riga sola al posto di molte',
+    contenuto: () => (
+      <div className="stack">
+        <p className="lead">Una funzione di aggregazione legge molte righe e restituisce un solo valore.</p>
+        <Table head={['Funzione', 'Che cosa calcola', 'Esempio su Suonami']} rows={[
+          [<code>COUNT(*)</code>, 'il numero di righe', 'quanti brani ci sono'],
+          [<code>SUM(x)</code>, 'la somma dei valori di x', 'secondi totali di musica'],
+          [<code>AVG(x)</code>, 'la media dei valori di x', 'durata media di un brano'],
+          [<code>MIN(x)</code>, 'il valore più piccolo', 'il brano più corto'],
+          [<code>MAX(x)</code>, 'il valore più grande', 'il brano più lungo'],
+        ]} />
+        <Box type="info" title="Da ricordare">Con un aggregato il risultato ha una riga, qualunque sia il numero di righe lette.</Box>
+      </div>
+    ),
+    note: ['Le cinque funzioni sono quelle che servono nella quasi totalità delle tracce d\'esame.',
+           'Insistere sull\'idea: un aggregato comprime. In ingresso ci sono 42 brani, in uscita una sola riga.'] },
+
+  { sezione: 'Aggregati', titolo: 'COUNT, SUM, AVG, MIN, MAX',
+    contenuto: () => (
+      <SqlRunner id="s08-cinque" db="suonami" title="le cinque funzioni"
+        sql={`SELECT COUNT(*)                 AS brani,
+       SUM(durata_sec)          AS secondi_totali,
+       ROUND(AVG(durata_sec), 1) AS durata_media,
+       MIN(durata_sec)          AS il_piu_corto,
+       MAX(durata_sec)          AS il_piu_lungo
+FROM brano;`} />
+    ),
+    note: ['Premere Esegui: 42 brani, 8721 secondi in totale, durata media 207,6 secondi, minimo 95, massimo 412.',
+           'ROUND serve solo a tagliare i decimali della media. Provare a toglierlo per vedere il numero completo.',
+           'Invitare a cambiare la tabella: la stessa query su album o su utente dà altri numeri.'] },
+
+  { sezione: 'Aggregati', titolo: 'Aggregare solo una parte delle righe',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s08-where" db="suonami" title="aggregato con WHERE"
+          sql={`SELECT COUNT(*) AS brani_espliciti,
+       ROUND(AVG(durata_sec), 1) AS durata_media
+FROM brano
+WHERE esplicito = 1;`} />
+        <Box type="tip" title="Ordine delle operazioni">Prima il WHERE sceglie le righe, poi l'aggregato lavora solo su quelle.</Box>
+      </div>
+    ),
+    note: ['Sono 6 brani espliciti. Il WHERE agisce prima dell\'aggregazione: la media è calcolata solo su quei 6 brani.',
+           'Questa frase torna utile più avanti, quando si confronteranno WHERE e HAVING.'] },
+
+  { sezione: 'Aggregati', titolo: 'COUNT(DISTINCT): contare i valori diversi',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s08-distinct" db="suonami" title="COUNT DISTINCT"
+          sql={`SELECT COUNT(*)               AS righe_ascolta,
+       COUNT(DISTINCT id_utente) AS utenti_diversi
+FROM ascolta;`} />
+        <p className="small muted">Le righe di <code>ascolta</code> sono coppie utente-brano: lo stesso utente compare più volte.</p>
+      </div>
+    ),
+    note: ['41 righe in ascolta ma solo 19 utenti diversi: gli altri 6 non hanno mai ascoltato niente.',
+           'DISTINCT dentro la funzione elimina i duplicati prima di contare. Non va confuso con SELECT DISTINCT, che elimina righe uguali dal risultato.'] },
+
+  { sezione: 'GROUP BY', titolo: 'GROUP BY: un risultato per ogni gruppo',
+    contenuto: () => (
+      <SqlRunner id="s08-groupby" db="suonami" title="brani per genere"
+        sql={`SELECT genere, COUNT(*) AS brani
+FROM brano
+GROUP BY genere
+ORDER BY brani DESC, genere;`} />
+    ),
+    note: ['GROUP BY forma un gruppo per ogni valore diverso della colonna indicata e applica l\'aggregato a ciascun gruppo.',
+           'Pop è in testa con 6 brani, Synth pop ne ha 5. I generi sono 14 e ognuno compare una volta.',
+           'Dire a voce la regola: nel SELECT possono stare le colonne del GROUP BY e le funzioni di aggregazione.'] },
+
+  { sezione: 'GROUP BY', titolo: 'Raggruppare su due colonne',
+    contenuto: () => (
+      <SqlRunner id="s08-due" db="suonami" title="genere ed esplicito" maxRows={8}
+        sql={`SELECT genere, esplicito, COUNT(*) AS brani
+FROM brano
+GROUP BY genere, esplicito
+ORDER BY genere, esplicito;`} />
+    ),
+    note: ['Un gruppo per ogni coppia (genere, esplicito). Trap compare una volta sola, con esplicito = 1, perché i suoi brani espliciti sono tutti insieme.',
+           'Chiedere agli studenti quante righe si aspettano: ogni genere con brani solo puliti ha una riga, uno misto ne ha due.'] },
+
+  { sezione: 'HAVING', titolo: 'In che ordine lavora SQL',
+    contenuto: () => (
+      <div className="stack-lg">
+        <Flow steps={[
+          { icon: '1', label: 'FROM', sub: 'le tabelle', color: 'var(--info)' },
+          { icon: '2', label: 'WHERE', sub: 'filtra le righe', color: 'var(--info)' },
+          { icon: '3', label: 'GROUP BY', sub: 'forma i gruppi', color: 'var(--accent)' },
+          { icon: '4', label: 'HAVING', sub: 'filtra i gruppi', color: 'var(--accent)' },
+          { icon: '5', label: 'SELECT', sub: 'calcola le colonne', color: 'var(--success)' },
+          { icon: '6', label: 'ORDER BY', sub: 'ordina e LIMIT', color: 'var(--success)' },
+        ]} />
+        <p>Si scrive in un ordine, si esegue in un altro. È per questo che un alias dichiarato nel SELECT non si può usare nel WHERE.</p>
+      </div>
+    ),
+    note: ['Ordine di esecuzione logico, non necessariamente quello fisico: l\'ottimizzatore può fare altro, ma il risultato è lo stesso.',
+           'WHERE lavora prima dei gruppi, quindi non può contenere funzioni di aggregazione. HAVING lavora dopo, quindi sì.',
+           'SQLite è più permissivo di altri sistemi con gli alias, ma conviene scrivere come se non lo fosse.'] },
+
+  { sezione: 'HAVING', titolo: 'WHERE o HAVING?',
+    contenuto: () => (
+      <div className="stack">
+        <Table head={['', 'WHERE', 'HAVING']} rows={[
+          ['Filtra', 'le righe', 'i gruppi'],
+          ['Quando', 'prima del GROUP BY', 'dopo il GROUP BY'],
+          ['Può usare COUNT, SUM...', 'no', 'sì'],
+          ['Domanda tipica', 'solo i brani espliciti', 'solo i generi con almeno 4 brani'],
+        ]} />
+        <Box type="tip" title="Regola pratica">Una condizione sulla singola riga va nel WHERE. Una condizione sul risultato di un aggregato va nel HAVING.</Box>
+      </div>
+    ),
+    note: ['La confusione tra i due è l\'errore più frequente. La regola pratica sta nel riquadro.',
+           'Se una condizione può stare nel WHERE conviene metterla lì: filtra prima, quindi i gruppi da calcolare sono meno.'] },
+
+  { sezione: 'HAVING', titolo: 'HAVING: filtrare i gruppi',
+    contenuto: () => (
+      <SqlRunner id="s08-having" db="suonami" title="album con almeno 3 brani"
+        sql={`SELECT a.titolo, COUNT(*) AS brani, SUM(b.durata_sec) AS durata_totale
+FROM album a
+JOIN brano b ON b.id_album = a.id_album
+GROUP BY a.id_album, a.titolo
+HAVING COUNT(*) >= 3
+ORDER BY durata_totale DESC;`} />
+    ),
+    note: ['Quattro album hanno almeno 3 brani: Nove vite (4 brani, 931 secondi), Fari, Venti contrari, 8 bit di cuore.',
+           'Il JOIN produce una riga per brano; il GROUP BY le riunisce per album; il HAVING scarta gli album piccoli.',
+           'Nel GROUP BY ci sono sia id_album sia titolo: l\'id garantisce che due album con lo stesso titolo restino distinti.'] },
+
+  { sezione: 'HAVING', titolo: 'Un errore classico: colonne fuori dal GROUP BY',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s08-errore" db="suonami" title="titolo non raggruppato" maxRows={4}
+          sql={`SELECT genere, titolo, COUNT(*) AS brani
+FROM brano
+GROUP BY genere;`} />
+        <MySQLDiff
+          sqlite={`-- Esegue: titolo è quello di una riga\n-- qualsiasi del gruppo, scelta dal motore`}
+          mysql={`-- Errore 1055 (ONLY_FULL_GROUP_BY)\n-- Si scrive GROUP BY genere, titolo\n-- oppure si aggrega: MIN(titolo)`}
+          note="SQLite accetta la query e sceglie una riga a caso per ogni gruppo. MySQL, con ONLY_FULL_GROUP_BY attivo di default, la rifiuta." />
+      </div>
+    ),
+    note: ['La query gira, ma il titolo mostrato non ha significato: è uno qualsiasi dei brani del genere. È un errore silenzioso, il peggiore.',
+           'Regola da esame: ogni colonna del SELECT che non è dentro un aggregato deve comparire nel GROUP BY.',
+           'Eccezione utile: con MIN o MAX, SQLite restituisce le altre colonne della stessa riga che ha dato il minimo o il massimo. Non fare affidamento: in altri sistemi non funziona.'] },
+
+  { sezione: 'Classifiche', titolo: 'Classifica dei brani più ascoltati',
+    contenuto: () => (
+      <SqlRunner id="s08-class" db="suonami" title="top 5 per ascolti"
+        sql={`SELECT b.titolo, ar.nome_arte, SUM(a.n_ascolti) AS ascolti
+FROM ascolta a
+JOIN brano b   ON b.id_album = a.id_album AND b.numero = a.numero
+JOIN album al  ON al.id_album = b.id_album
+JOIN artista ar ON ar.id_artista = al.id_artista
+GROUP BY a.id_album, a.numero
+ORDER BY ascolti DESC
+LIMIT 5;`} />
+    ),
+    note: ['Una classifica è sempre la stessa ricetta: join per portare dentro i nomi, GROUP BY per sommare, ORDER BY DESC, LIMIT.',
+           'Il brano ha una chiave composta (id_album, numero), quindi il join con ascolta ha due condizioni. Il GROUP BY usa le stesse due colonne.',
+           'In testa c\'è Settima vita con 179 ascolti, tanti per colpa di prof_rossi che da solo ne ha 120.'] },
+
+  { sezione: 'NULL', titolo: 'COUNT(*) e COUNT(colonna)',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s08-countnull" db="suonami" title="utenti e playlist" maxRows={6}
+          sql={`SELECT u.username,
+       COUNT(*)             AS righe,
+       COUNT(p.id_playlist) AS playlist
+FROM utente u
+LEFT JOIN playlist p ON p.id_utente = u.id_utente
+GROUP BY u.id_utente
+ORDER BY playlist, u.username;`} />
+        <Box type="warn" title="Attenzione">Per chi non ha playlist, il LEFT JOIN genera comunque una riga con NULL. COUNT(*) la conta, COUNT(colonna) no.</Box>
+      </div>
+    ),
+    note: ['Con COUNT(*) un utente senza playlist risulta con 1, che è sbagliato. Con COUNT(p.id_playlist) risulta con 0, che è giusto.',
+           'Regola: dopo un LEFT JOIN, per contare le righe dell\'altra tabella si conta una sua colonna, mai COUNT(*).',
+           'Nei dati ci sono 14 utenti senza playlist: compaiono in testa all\'elenco con 0.'] },
+
+  { sezione: 'NULL', titolo: 'Gli aggregati ignorano i NULL',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s08-ignora" db="suonami" title="anni di uscita dei membri"
+          sql={`SELECT COUNT(*)  AS membri,
+       COUNT(al) AS usciti,
+       AVG(al)   AS media_anno_uscita
+FROM membro;`} />
+        <p className="small muted">La colonna <code>al</code> è NULL per chi fa ancora parte del gruppo.</p>
+      </div>
+    ),
+    note: ['14 membri, ma solo 2 hanno un anno di uscita: COUNT(al) dà 2.',
+           'AVG(al) è la media di 2019 e 2018, cioè 2018,5: i NULL non entrano né nella somma né nel conteggio.',
+           'Se un gruppo di valori è tutto NULL, SUM e AVG restituiscono NULL, non 0. Si corregge con COALESCE (modulo successivo).'] },
+
+  { sezione: 'Verifica', titolo: 'Domanda di comprensione',
+    contenuto: () => (
+      <Quiz question="Vuoi sapere quali generi hanno almeno 4 brani. Dove metti la condizione COUNT(*) >= 4?"
+        options={['Nel WHERE, prima del GROUP BY', 'Nel HAVING, dopo il GROUP BY', 'Nel SELECT, come colonna', 'Nell\'ORDER BY']} correct={1}
+        explanation="COUNT(*) è calcolato sui gruppi, che esistono solo dopo il GROUP BY. Il WHERE lavora sulle righe singole e non può usare aggregati." />
+    ),
+    note: 'Tre secondi di silenzio prima di rivelare la risposta funzionano meglio che chiamare subito uno studente. Chi sbaglia scegliendo il WHERE ha confuso il filtro sulle righe con il filtro sui gruppi.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1',
+    contenuto: () => (
+      <SqlExercise n={1} id="s08-es1" db="suonami"
+        text="Quanti brani durano più di 3 minuti (180 secondi)? Restituisci un solo numero."
+        hints={['Serve un aggregato e un filtro sulle righe.']}
+        solution={`SELECT COUNT(*) FROM brano WHERE durata_sec > 180;`} />
+    ),
+    note: ['Due esercizi brevi: un aggregato semplice e un GROUP BY.',
+           'Tempo suggerito: cinque minuti in tutto. Chi finisce prima prova la query su un\'altra colonna, per esempio il paese degli artisti.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2',
+    contenuto: () => (
+      <SqlExercise n={2} id="s08-es2" db="suonami"
+        text="Per ogni piano di abbonamento mostra piano e numero di utenti. Ordina per numero di utenti decrescente e, a parità, per piano."
+        hints={['Raggruppa su piano.', 'ORDER BY può avere due criteri separati da virgola.']}
+        solution={`SELECT piano, COUNT(*) AS utenti
+FROM utente
+GROUP BY piano
+ORDER BY utenti DESC, piano;`} />
+    ),
+    note: ['Due esercizi brevi: un aggregato semplice e un GROUP BY.',
+           'Tempo suggerito: cinque minuti in tutto. Chi finisce prima prova la query su un\'altra colonna, per esempio il paese degli artisti.'] },
+
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3',
+    contenuto: () => (
+      <SqlExercise n={3} id="s08-es3" db="suonami"
+        text="Mostra titolo, numero di brani e durata totale (in secondi) degli album che hanno più di 2 brani."
+        hints={['Serve un JOIN tra album e brano.', 'La condizione sul numero di brani è su un aggregato.']}
+        solution={`SELECT a.titolo, COUNT(*) AS brani, SUM(b.durata_sec) AS durata_totale
+FROM album a
+JOIN brano b ON b.id_album = a.id_album
+GROUP BY a.id_album, a.titolo
+HAVING COUNT(*) > 2;`} />
+    ),
+    note: ['Esercizi in stile traccia d\'esame: JOIN, GROUP BY, HAVING e classifica.',
+           'Errore frequente nel 4: dimenticare la seconda condizione del JOIN (numero) e ottenere ascolti attribuiti a brani sbagliati.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4',
+    contenuto: () => (
+      <SqlExercise n={4} id="s08-es4" db="suonami"
+        text="I tre brani con più ascolti in totale: titolo e somma degli ascolti, dal più ascoltato."
+        hints={['La tabella ascolta ha una riga per utente e brano.', 'Il brano ha chiave composta: due condizioni nel JOIN.']}
+        solution={`SELECT b.titolo, SUM(a.n_ascolti) AS ascolti
+FROM ascolta a
+JOIN brano b ON b.id_album = a.id_album AND b.numero = a.numero
+GROUP BY a.id_album, a.numero
+ORDER BY ascolti DESC
+LIMIT 3;`} />
+    ),
+    note: ['Esercizi in stile traccia d\'esame: JOIN, GROUP BY, HAVING e classifica.',
+           'Errore frequente nel 4: dimenticare la seconda condizione del JOIN (numero) e ottenere ascolti attribuiti a brani sbagliati.'] },
+
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 5',
+    contenuto: () => (
+      <SqlExercise n={5} id="s08-es5" db="suonami"
+        text="Elenca gli utenti che non hanno creato nessuna playlist, con il conteggio (che sarà 0): username e playlist."
+        hints={['Serve un LEFT JOIN.', 'Conta una colonna della tabella playlist, non COUNT(*).']}
+        solution={`SELECT u.username, COUNT(p.id_playlist) AS playlist
+FROM utente u
+LEFT JOIN playlist p ON p.id_utente = u.id_utente
+GROUP BY u.id_utente
+HAVING COUNT(p.id_playlist) = 0;`} />
+    ),
+    note: ['Il 5 è il caso del COUNT con il LEFT JOIN visto nella slide sui NULL. Il risultato sono 14 utenti.',
+           'Il 6 mette insieme GROUP BY, HAVING, ROUND e ORDER BY: è lo schema di molte query d\'esame.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 6',
+    contenuto: () => (
+      <SqlExercise n={6} id="s08-es6" db="suonami"
+        text="Per ogni genere con almeno 3 brani, mostra genere, numero di brani e durata media (arrotondata a 1 decimale). Ordina per durata media decrescente."
+        hints={['HAVING per filtrare i generi.', 'ROUND(valore, 1) arrotonda a un decimale.']}
+        solution={`SELECT genere, COUNT(*) AS brani, ROUND(AVG(durata_sec), 1) AS durata_media
+FROM brano
+GROUP BY genere
+HAVING COUNT(*) >= 3
+ORDER BY durata_media DESC;`} />
+    ),
+    note: ['Il 5 è il caso del COUNT con il LEFT JOIN visto nella slide sui NULL. Il risultato sono 14 utenti.',
+           'Il 6 mette insieme GROUP BY, HAVING, ROUND e ORDER BY: è lo schema di molte query d\'esame.'] },
+
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>Gli aggregati comprimono molte righe in un valore; con GROUP BY lo fanno una volta per gruppo.</li>
+          <li>WHERE filtra le righe prima, HAVING filtra i gruppi dopo.</li>
+          <li>Ogni colonna non aggregata del SELECT va nel GROUP BY. Dopo un LEFT JOIN si conta una colonna, non COUNT(*).</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz del modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=8" stesso label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">Algebra relazionale.</p><ActivityBadge href={LINK.dbms.modulo(12)} label="Modulo 12" icon="📘" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Subquery e insiemi.</p><ActivityBadge href="../modulo-09-subquery/slide.html" stesso label="Modulo 9" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['Tre punti da portare a casa. Il terzo contiene i due errori che costano più punti in una verifica.',
+           'Il quiz del modulo e il modulo sulle subquery sono i passi successivi. La dispensa DBMS spiega da dove nascono gli aggregati nell\'algebra relazionale.'] },
+];
+
+Deck.mount(slides, { modulo: 8, nome: 'Raggruppare', sottotitolo: 'Aggregati, GROUP BY, HAVING', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S11 · Viste, CTE e window functions · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { Box, Chip, Grid, Card, CompareTwo, ActivityBadge, Table, SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'Viste, CTE e window functions',
+    sottotitolo: 'Dare un nome alle query: viste per riusarle, CTE per scriverle a passi, window functions per confrontare ogni riga con il suo gruppo.',
+    note: ['Fin qui ogni query è stata scritta da zero. Questa lezione mostra tre modi per non ripetersi e per rendere leggibili le interrogazioni lunghe.',
+           'Si lavora sempre su Suonami. Chi ha già visto GROUP BY e le subquery (moduli 8 e 9) trova tutto più facile: le window functions sono la parte nuova.',
+           'Tutto gira nel browser: le slide hanno un esecutore con database in memoria, quindi si può sbagliare e premere Ripristina.'] },
+
+  { sezione: 'Viste', titolo: 'Una vista è una query con un nome',
+    contenuto: () => (
+      <div className="stack">
+        <p>Il database salva solo la definizione. Ogni volta che interroghi la vista, la query sotto viene rieseguita sui dati di quel momento.</p>
+        <SqlRunner db="suonami" id="s11-vista1" title="classifica_brani" showSchema={false}
+          sql={`CREATE VIEW classifica_brani AS
+SELECT b.titolo, ar.nome_arte, SUM(s.n_ascolti) AS ascolti
+FROM brano b
+JOIN album al ON al.id_album = b.id_album
+JOIN artista ar ON ar.id_artista = al.id_artista
+JOIN ascolta s ON s.id_album = b.id_album AND s.numero = b.numero
+GROUP BY b.id_album, b.numero;
+
+SELECT * FROM classifica_brani ORDER BY ascolti DESC LIMIT 5;`} />
+      </div>
+    ),
+    note: ['CREATE VIEW nome AS SELECT: dopo, la vista si usa come una tabella in FROM, anche dentro un JOIN o una subquery.',
+           'Far notare che il join a quattro tabelle si scrive una volta sola. Chi usa la vista scrive una riga.',
+           'Domanda per la classe: se un utente ascolta ancora un brano, cosa cambia nella vista? Cambia da sola, perché non contiene dati propri.'] },
+
+  { sezione: 'Viste', titolo: 'La vista mostra solo ciò che serve',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="suonami" id="s11-vista2" title="utente_pubblico"
+          sql={`CREATE VIEW utente_pubblico AS
+SELECT id_utente, username, piano
+FROM utente;
+
+SELECT * FROM utente_pubblico LIMIT 5;
+-- prova: SELECT email FROM utente_pubblico;`} />
+        <Box type="info" title="Livello esterno">
+          È il livello esterno di ANSI/SPARC: chi riceve il permesso sulla vista non vede email e data di nascita. I permessi si danno con GRANT, in MySQL (modulo S12).
+        </Box>
+      </div>
+    ),
+    note: ['La seconda riga del commento invita a provare un errore: la colonna email non esiste nella vista, anche se esiste nella tabella.',
+           'Collegare al modulo 2 della dispensa DBMS (livelli ANSI/SPARC) e al modulo 13 (viste e permessi nella progettazione fisica).',
+           'Avvertenza: in SQLite le viste si interrogano e basta. Per modificare i dati si agisce sulle tabelle, oppure si scrivono trigger INSTEAD OF.'] },
+
+  { sezione: 'CTE', titolo: 'WITH dà un nome a un passaggio',
+    contenuto: () => (
+      <div className="stack">
+        <p>Una CTE vale solo per la query che la segue. Si legge dall'alto verso il basso, come una ricetta.</p>
+        <SqlRunner db="suonami" id="s11-cte1" title="brani sopra la media"
+          sql={`WITH ascolti_brano AS (
+  SELECT id_album, numero, SUM(n_ascolti) AS tot
+  FROM ascolta
+  GROUP BY id_album, numero
+)
+SELECT b.titolo, a.tot
+FROM ascolti_brano a
+JOIN brano b ON b.id_album = a.id_album AND b.numero = a.numero
+WHERE a.tot > (SELECT AVG(tot) FROM ascolti_brano)
+ORDER BY a.tot DESC;`} />
+      </div>
+    ),
+    note: ['Qui la CTE ascolti_brano è usata due volte: nel join e nella media. Senza WITH la subquery andrebbe scritta due volte.',
+           'Il risultato: otto brani sopra la media. Settima vita è in testa con 179 ascolti.',
+           'Una CTE esiste solo durante la query. Per riusarla in più query serve una vista.'] },
+
+  { sezione: 'CTE', titolo: 'Vista o CTE?',
+    contenuto: () => (
+      <div className="stack-lg">
+        <CompareTwo
+          left={{ icon: '🗂️', title: 'Vista', color: 'var(--info)', points: ['Resta nel database', 'La usano più query e più utenti', 'Si può proteggere con i permessi', 'Si cancella con DROP VIEW'] }}
+          right={{ icon: '📝', title: 'CTE', color: 'var(--accent)', points: ['Vive solo nella query', 'Serve a spezzare un ragionamento', 'Può richiamarsi da sola (ricorsiva)', 'Non lascia tracce nello schema'] }} />
+        <Box type="tip" title="Regola pratica">Se la stessa query ti serve ancora in altre query, è una vista. Se serve solo a rendere leggibile questa, è una CTE.</Box>
+      </div>
+    ),
+    note: ['Slide di sintesi, senza esecutore. Chiedere alla classe due esempi di Suonami per ciascun caso.',
+           'Nelle tracce d\'esame la richiesta di creare una vista compare spesso nei quesiti (ad esempio per nascondere i campi chiave): conviene saperla scrivere a memoria.'] },
+
+  { sezione: 'CTE', titolo: 'CTE ricorsiva: i sottogeneri di Rock',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="suonami" id="s11-ricorsiva" title="albero dei generi"
+          sql={`WITH RECURSIVE sotto(nome, livello) AS (
+  SELECT nome, 0 FROM genere WHERE nome = 'Rock'
+  UNION ALL
+  SELECT g.nome, s.livello + 1
+  FROM genere g JOIN sotto s ON g.genere_padre = s.nome
+)
+SELECT nome, livello FROM sotto;`} />
+        <MySQLDiff
+          sqlite={`WITH RECURSIVE sotto(nome, livello) AS (...)
+-- nessun limite di profondità`}
+          mysql={`WITH RECURSIVE sotto(nome, livello) AS (...)
+-- da MySQL 8.0; si ferma a 1000 passi
+-- (cte_max_recursion_depth)`}
+          note="La sintassi è la stessa. In MySQL 5.7 le CTE non esistono." />
+      </div>
+    ),
+    note: ['Prima parte: il caso base, il genere di partenza al livello 0. Seconda parte, dopo UNION ALL: si cercano i figli di ciò che è già stato trovato, aumentando il livello.',
+           'La ricorsione si ferma quando il passo ricorsivo non trova più righe. Con un ciclo nei dati non si fermerebbe mai: ecco perché il vincolo RV5 (niente cicli) conta.',
+           'Il risultato ha quattro righe su tre livelli: Rock, Alternative rock e Punk rock, Pop punk.'] },
+
+  { sezione: 'Window functions', titolo: 'RANK(): la posizione dentro il gruppo',
+    contenuto: () => (
+      <div className="stack">
+        <p>GROUP BY riduce le righe. Una window function le tiene tutte e aggiunge una colonna calcolata sul gruppo.</p>
+        <SqlRunner db="suonami" id="s11-rank" title="brani più lunghi per genere"
+          sql={`SELECT titolo, genere, durata_sec,
+       RANK() OVER (PARTITION BY genere
+                    ORDER BY durata_sec DESC) AS pos
+FROM brano
+ORDER BY genere, pos;`} />
+        <MySQLDiff sqlite="RANK() OVER (PARTITION BY genere ORDER BY durata_sec DESC)" mysql="RANK() OVER (PARTITION BY genere ORDER BY durata_sec DESC)" note="Identica, da MySQL 8.0. SQLite la supporta dalla 3.25." />
+      </div>
+    ),
+    note: ['PARTITION BY divide le righe in gruppi, ORDER BY dentro OVER decide l\'ordine nel gruppo. La posizione riparte da 1 a ogni nuovo genere.',
+           'RANK dà lo stesso numero ai pari merito e salta il successivo; ROW_NUMBER non ripete mai; DENSE_RANK non salta. Si può provare a cambiare la funzione e guardare i generi con due brani della stessa durata.'] },
+
+  { sezione: 'Window functions', titolo: 'OVER aggiunge, GROUP BY riduce',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="suonami" id="s11-over" title="media dell'album accanto a ogni brano"
+          sql={`SELECT titolo, durata_sec,
+       ROUND(AVG(durata_sec) OVER (PARTITION BY id_album), 1) AS media_album,
+       SUM(durata_sec) OVER (PARTITION BY id_album
+                             ORDER BY numero) AS cumulata
+FROM brano
+WHERE id_album IN (1, 3)
+ORDER BY id_album, numero;`} />
+        <p className="small muted">Con ORDER BY dentro OVER la somma diventa cumulata: ogni riga somma sé stessa e quelle prima.</p>
+      </div>
+    ),
+    note: ['Stesso concetto, due usi: la media dell\'album è ripetuta su ogni brano (nessun ORDER BY dentro OVER), la somma cumulata cresce riga dopo riga (con ORDER BY).',
+           'Con GROUP BY id_album avremmo avuto una riga sola per album e avremmo perso i titoli.',
+           'Nelle tracce d\'esame le window functions non compaiono quasi mai. Conviene saperle, ma prima vengono GROUP BY e le subquery.'] },
+
+  { sezione: 'Indici', titolo: 'Indici e piano di esecuzione',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="suonami" id="s11-indici" title="prima e dopo l'indice"
+          sql={`EXPLAIN QUERY PLAN
+SELECT * FROM utente WHERE piano = 'premium';
+
+CREATE INDEX idx_utente_piano ON utente(piano);
+
+EXPLAIN QUERY PLAN
+SELECT * FROM utente WHERE piano = 'premium';`} />
+        <MySQLDiff sqlite="EXPLAIN QUERY PLAN SELECT ..." mysql={"EXPLAIN SELECT ...\n-- guarda le colonne type e key"} note="In MySQL InnoDB crea da solo un indice su ogni chiave esterna. In SQLite vanno scritti a mano." />
+      </div>
+    ),
+    note: ['SCAN significa che il motore legge tutta la tabella. SEARCH USING INDEX significa che salta direttamente alle righe giuste.',
+           'Su 25 utenti la differenza non si sente. Su 25 milioni sì. Ogni indice però costa spazio e rallenta INSERT e UPDATE: si crea sulle colonne usate nei WHERE e nei JOIN.',
+           'Ripasso del modulo 13 DBMS: scelta degli indici partendo dalle operazioni frequenti.'] },
+
+  { sezione: 'JSON', titolo: 'Esportare dati in JSON',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="suonami" id="s11-json" title="una playlist come documento"
+          sql={`SELECT json_object(
+  'playlist', p.nome,
+  'brani', json((SELECT json_group_array(b.titolo)
+                 FROM contiene c
+                 JOIN brano b ON b.id_album = c.id_album
+                              AND b.numero = c.numero
+                 WHERE c.id_playlist = p.id_playlist))
+) AS documento
+FROM playlist p
+WHERE p.id_playlist = 1;`} />
+        <MySQLDiff sqlite="json_object(...)  json_group_array(...)" mysql="JSON_OBJECT(...)  JSON_ARRAYAGG(...)" note="Stessa idea, nomi diversi. Un'applicazione web riceve questo testo e lo passa al browser così com'è." />
+      </div>
+    ),
+    note: ['Una sola riga di risultato che contiene un documento intero: è il formato che le applicazioni web si scambiano.',
+           'json() serve a dire che il testo della subquery è già JSON: senza, l\'elenco verrebbe messo tra virgolette come semplice stringa. Si può togliere e guardare cosa cambia.',
+           'Slide breve: l\'argomento è un cenno, non fa parte delle richieste tipiche di esame.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1: una vista',
+    contenuto: () => (
+      <div className="stack">
+        <SqlExercise n={1} id="s11-es1" db="suonami"
+          text="Crea la vista playlist_pubbliche con nome della playlist, username del proprietario e numero di brani (colonne playlist, username, n_brani). Includi solo le playlist pubbliche, anche vuote. Poi leggila."
+          hints={['Serve un LEFT JOIN con contiene, così una playlist vuota resta nel risultato.', 'COUNT(c.numero) conta solo le righe con un brano.']}
+          solution={`CREATE VIEW playlist_pubbliche AS
+SELECT p.nome AS playlist, u.username, COUNT(c.numero) AS n_brani
+FROM playlist p
+JOIN utente u ON u.id_utente = p.id_utente
+LEFT JOIN contiene c ON c.id_playlist = p.id_playlist
+WHERE p.pubblica = 1
+GROUP BY p.id_playlist;
+SELECT * FROM playlist_pubbliche;`} />
+      </div>
+    ),
+    note: ['Risultato atteso: dieci playlist, due delle quali con soli due brani. Chi scrive JOIN al posto di LEFT JOIN non vede cambiare nulla, perché Suonami non ha playlist pubbliche vuote: il LEFT JOIN protegge i casi futuri.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2: una CTE',
+    contenuto: () => (
+      <div className="stack">
+        <SqlExercise n={2} id="s11-es2" db="suonami"
+          text="Con una CTE, trova gli username degli utenti che hanno più ascolti totali della media degli utenti che ascoltano. Mostra anche il totale, dal più alto."
+          hints={['La CTE calcola il totale per utente.', 'La media si prende con una subquery sulla CTE.']}
+          solution={`WITH per_utente AS (
+  SELECT id_utente, SUM(n_ascolti) AS tot FROM ascolta GROUP BY id_utente
+)
+SELECT u.username, p.tot
+FROM per_utente p JOIN utente u ON u.id_utente = p.id_utente
+WHERE p.tot > (SELECT AVG(tot) FROM per_utente)
+ORDER BY p.tot DESC;`} />
+      </div>
+    ),
+    note: ['Risultato atteso: sette utenti sopra la media, con simone.a in testa a 156 ascolti.'] },
+
+  { sezione: 'Esercizi', titolo: "Esercizio 3: risalire l'albero",
+    contenuto: () => (
+      <div className="stack">
+        <SqlExercise n={3} id="s11-es3" db="suonami"
+          text="Risali l'albero: per il genere 'Pop punk' elenca tutti i suoi antenati (colonne nome, livello), dal padre in su."
+          hints={['Il caso base è il padre di Pop punk, livello 1.', 'Nel passo ricorsivo si cerca il padre del genere appena trovato, fermandosi quando il padre è NULL.']}
+          solution={`WITH RECURSIVE su(nome, livello) AS (
+  SELECT genere_padre, 1 FROM genere WHERE nome = 'Pop punk'
+  UNION ALL
+  SELECT g.genere_padre, su.livello + 1
+  FROM genere g JOIN su ON g.nome = su.nome
+  WHERE g.genere_padre IS NOT NULL
+)
+SELECT nome, livello FROM su;`} />
+      </div>
+    ),
+    note: ['Risultato atteso: due righe, Punk rock e Rock.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4: il brano preferito',
+    contenuto: () => (
+      <div className="stack">
+        <SqlExercise n={4} id="s11-es4" db="suonami"
+          text="Per ogni utente mostra il brano che ha ascoltato più volte (colonne username, titolo, n_ascolti). A parità, il titolo in ordine alfabetico."
+          hints={['ROW_NUMBER() OVER (PARTITION BY id_utente ORDER BY n_ascolti DESC, titolo).', 'Il filtro sulla posizione 1 si fa in una query esterna.']}
+          solution={`SELECT username, titolo, n_ascolti FROM (
+  SELECT u.username, b.titolo, a.n_ascolti,
+         ROW_NUMBER() OVER (PARTITION BY a.id_utente
+                            ORDER BY a.n_ascolti DESC, b.titolo) AS rn
+  FROM ascolta a
+  JOIN utente u ON u.id_utente = a.id_utente
+  JOIN brano b ON b.id_album = a.id_album AND b.numero = a.numero
+) WHERE rn = 1
+ORDER BY username;`} />
+      </div>
+    ),
+    note: ['Risultato atteso: 19 righe, una per ogni utente che ha ascoltato qualcosa. La condizione rn = 1 non si può mettere nel WHERE della stessa query, perché le window functions si calcolano dopo il WHERE: per questo serve la query esterna.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 5: la durata cumulata',
+    contenuto: () => (
+      <div className="stack">
+        <SqlExercise n={5} id="s11-es5" db="suonami"
+          text="Per la playlist 5 mostra posizione, titolo, durata e la durata cumulata in secondi (colonne posizione, titolo, durata_sec, cumulata), in ordine di posizione."
+          hints={['SUM(durata_sec) OVER (ORDER BY posizione) dà il totale parziale.', 'Il join con brano usa le due colonne della chiave: id_album e numero.']}
+          solution={`SELECT c.posizione, b.titolo, b.durata_sec,
+       SUM(b.durata_sec) OVER (ORDER BY c.posizione) AS cumulata
+FROM contiene c
+JOIN brano b ON b.id_album = c.id_album AND b.numero = c.numero
+WHERE c.id_playlist = 5
+ORDER BY c.posizione;`} />
+      </div>
+    ),
+    note: ['Risultato atteso: quattro brani e una cumulata finale di 798 secondi. Variante per i più veloci: la cumulata in minuti con ROUND(... / 60.0, 1).'] },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>La vista è una query salvata con un nome: semplifica e nasconde colonne.</li>
+          <li>La CTE rende leggibile una query lunga e può essere ricorsiva.</li>
+          <li>OVER calcola sul gruppo senza ridurre le righe.</li>
+          <li>EXPLAIN QUERY PLAN mostra se un indice viene usato.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Domande sul modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=11" stesso label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Teoria</h3><p className="small">Viste e livelli ANSI/SPARC.</p><ActivityBadge href={LINK.dbms.modulo(13)} label="DBMS, modulo 13" icon="📘" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Trigger, permessi, sicurezza.</p><ActivityBadge href="../modulo-12-trigger-sicurezza/slide.html" stesso label="Lezione S12" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['Chiusura: quattro idee da portare via. Rimandare alla raccolta di esercizi e al laboratorio per allenarsi.',
+           'Segue la lezione S12: trigger, permessi e sicurezza.'] },
+];
+
+Deck.mount(slides, { modulo: 'S11', nome: 'Viste, CTE e window functions', sottotitolo: 'Dispensa SQL', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>

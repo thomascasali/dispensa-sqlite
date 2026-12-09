@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S12 · Trigger, permessi e sicurezza · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+const { Box, Grid, Card, Btn, Field, Code, ActivityBadge, SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+/* ---------- Dimostrazione di SQL injection, in chiave difensiva ----------
+   Database in memoria, in sola lettura (PRAGMA query_only): nessun dato può essere modificato.
+   Due versioni della stessa ricerca: testo concatenato (vulnerabile) e query con parametro. */
+const PARTE_1 = "SELECT p.nome, p.pubblica FROM playlist p JOIN utente u ON u.id_utente = p.id_utente WHERE u.username = ";
+const PARTE_2 = " AND p.pubblica = 1";
+
+function DimostrazioneInjection() {
+  const [modo, setModo] = useState('concatena');
+  const [valore, setValore] = useState('giulia_b');
+  const [pronto, setPronto] = useState(false);
+  const [errMotore, setErrMotore] = useState('');
+  const dbRef = useRef(null);
+
+  useEffect(() => {
+    let vivo = true;
+    SqlRunnerCore.caricaMotore().then((SQL) => {
+      if (!vivo) return;
+      dbRef.current = SqlRunnerCore.creaDb(SQL, 'suonami', { queryOnly: true });
+      setPronto(true);
+    }, (e) => { if (vivo) setErrMotore(e.message); });
+    return () => { vivo = false; if (dbRef.current) { try { dbRef.current.close(); } catch (e) { /* già chiuso */ } dbRef.current = null; } };
+  }, []);
+
+  const sqlTesto = modo === 'concatena' ? PARTE_1 + "'" + valore + "'" + PARTE_2 : PARTE_1 + '?' + PARTE_2;
+
+  let risultato = null, errore = null;
+  if (pronto && dbRef.current) {
+    try {
+      if (modo === 'concatena') {
+        const r = SqlRunnerCore.eseguiScript(dbRef.current, sqlTesto);
+        if (r.errore) errore = r.errore.originale; else risultato = r.ultimo;
+      } else {
+        const st = dbRef.current.prepare(sqlTesto);
+        st.bind([valore]);
+        const righe = [];
+        while (st.step()) righe.push(st.get());
+        const colonne = st.getColumnNames();
+        st.free();
+        risultato = { colonne, righe };
+      }
+    } catch (e) { errore = String(e.message || e); }
+  }
+  const privati = risultato ? risultato.righe.filter((r) => r[1] === 0).length : 0;
+
+  return (
+    <div className="stack">
+      <div className="row">
+        <Btn small variant={modo === 'concatena' ? 'danger' : 'ghost'} onClick={() => setModo('concatena')}>Testo concatenato</Btn>
+        <Btn small variant={modo === 'parametri' ? 'success' : 'ghost'} onClick={() => setModo('parametri')}>Query con parametro</Btn>
+      </div>
+      <Field label="Username digitato nel modulo" htmlFor="inj-user">
+        <input id="inj-user" className="input mono" value={valore} onChange={(e) => setValore(e.target.value)} spellCheck={false} autoComplete="off" />
+      </Field>
+      <div className="row">
+        <Btn small onClick={() => setValore('giulia_b')}>Input normale</Btn>
+        <Btn small onClick={() => setValore("dell'Orto")}>Un apostrofo</Btn>
+        <Btn small onClick={() => setValore("' OR 1=1 --")}>Input costruito ad arte</Btn>
+      </div>
+      <pre className="mono small" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }} aria-label="Query eseguita dal server">{sqlTesto}</pre>
+      {errMotore ? <Box type="danger" title="Motore SQL non disponibile">{errMotore}</Box> : null}
+      {errore ? <Box type="warn" title="Errore del database">{errore}</Box> : null}
+      {risultato ? (
+        <div className="sqlr-scroll" role="region" tabIndex={0} aria-label="Risultato">
+          <table className="sqlr-table">
+            <thead><tr>{risultato.colonne.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
+            <tbody>{risultato.righe.length === 0
+              ? <tr><td colSpan={risultato.colonne.length} className="vuota">Nessuna riga.</td></tr>
+              : risultato.righe.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className="num">{String(v)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      ) : null}
+      {privati > 0 ? <Box type="danger" title="Dati che non dovevano uscire">{privati === 1 ? 'Compare una playlist privata' : 'Compaiono ' + privati + ' playlist private'}: la colonna pubblica vale 0.</Box> : null}
+    </div>
+  );
+}
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'Trigger, permessi e sicurezza',
+    sottotitolo: 'Far rispettare le regole al database, decidere chi può fare cosa e difendere le query dall\'input degli utenti.',
+    note: ['Fin qui i vincoli erano PRIMARY KEY, FOREIGN KEY, CHECK. Alcune regole di Suonami non si scrivono così: l\'esclusività tra solista e gruppo, per esempio. Per quelle servono i trigger.',
+           'La seconda metà della lezione riguarda la sicurezza: permessi (che in SQLite non esistono, quindi si spiegano con MySQL), SQL injection, backup.',
+           'Tutto ciò che qui è eseguibile gira nel browser su un database in memoria.'] },
+
+  { sezione: 'Trigger', titolo: 'Un trigger fa rispettare una regola',
+    contenuto: () => (
+      <div className="stack">
+        <p>Un artista è un solista oppure un gruppo, mai entrambi. Nessun CHECK può guardare due tabelle: lo fa un trigger.</p>
+        <SqlRunner db="suonami" id="s12-trigger1" title="esclusività solista / gruppo"
+          sql={`CREATE TRIGGER gruppo_non_solista
+BEFORE INSERT ON gruppo
+WHEN EXISTS (SELECT 1 FROM solista
+             WHERE id_artista = NEW.id_artista)
+BEGIN
+  SELECT RAISE(ABORT, 'Un artista non può essere solista e gruppo');
+END;
+
+-- l'artista 1 è un solista: il trigger blocca l'inserimento
+INSERT INTO gruppo (id_artista, anno_formazione) VALUES (1, 2001);`} />
+      </div>
+    ),
+    note: ['Il trigger scatta PRIMA di ogni INSERT su gruppo. NEW indica la riga che si sta per inserire. La condizione WHEN dice quando agire; RAISE(ABORT, ...) annulla l\'istruzione con un messaggio.',
+           'Il risultato atteso è l\'errore. L\'esecutore mostra il messaggio originale in fondo: è il testo scritto nel trigger.',
+           'Il trigger protegge una sola direzione. Per essere completi serve il gemello su solista (esercizio 1). Il vincolo è la regola RV di esclusività della generalizzazione (t,e) del modulo 6 DBMS.',
+           'Nell\'esame i trigger si chiedono di rado, ma la regola aziendale che non si esprime nello schema va sempre dichiarata a parte.'] },
+
+  { sezione: 'Trigger', titolo: 'Lo stesso trigger in MySQL',
+    contenuto: () => (
+      <div className="stack">
+        <MySQLDiff
+          sqlite={`CREATE TRIGGER gruppo_non_solista
+BEFORE INSERT ON gruppo
+WHEN EXISTS (...)
+BEGIN
+  SELECT RAISE(ABORT, '...');
+END;`}
+          mysql={`DELIMITER //
+CREATE TRIGGER gruppo_non_solista
+BEFORE INSERT ON gruppo FOR EACH ROW
+BEGIN
+  IF EXISTS (...) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = '...';
+  END IF;
+END//
+DELIMITER ;`}
+          note="In MySQL serve FOR EACH ROW, la condizione è un IF nel corpo e l'errore si lancia con SIGNAL. DELIMITER serve al client da riga di comando per non fermarsi al primo punto e virgola." />
+      </div>
+    ),
+    note: ['La struttura è la stessa: evento, condizione, azione. Cambiano le parole. FOR EACH ROW è obbligatorio in MySQL e il WHEN diventa un IF nel corpo.', 'SIGNAL SQLSTATE 45000 è il modo di lanciare un errore scritto da noi. Il blocco DELIMITER non fa parte dell\'SQL: serve al programma a riga di comando per capire dove finisce il trigger.'] },
+
+  { sezione: 'Trigger', titolo: 'La totalità non si controlla all\'inserimento',
+    contenuto: () => (
+      <div className="stack">
+        <p>Ogni artista deve essere solista o gruppo. Ma l'artista si inserisce prima, la riga della figlia subito dopo: nel mezzo la regola è violata per forza.</p>
+        <SqlRunner db="suonami" id="s12-totale" title="query di verifica"
+          sql={`INSERT INTO artista (nome_arte, paese) VALUES ('Senza ruolo', 'IT');
+
+SELECT a.id_artista, a.nome_arte
+FROM artista a
+LEFT JOIN solista s ON s.id_artista = a.id_artista
+LEFT JOIN gruppo g ON g.id_artista = a.id_artista
+WHERE s.id_artista IS NULL AND g.id_artista IS NULL;`} />
+        <Box type="info" title="Come si fa">Un trigger sul solo INSERT di artista scatterebbe sempre. Si esegue invece questa query a intervalli, o a fine operazione: se restituisce righe, i dati sono incompleti.</Box>
+      </div>
+    ),
+    note: ['Differenza tra esclusività (si controlla sull\'inserimento della figlia, basta guardare l\'altra figlia) e totalità (manca qualcosa, e il momento in cui manca dura finché non si inserisce la figlia).',
+           'Con le transazioni (modulo 5) si inseriscono padre e figlia insieme; la verifica controlla poi lo stato finale. È il motivo per cui l\'esercizio 4 usa la stessa query.',
+           'Il LEFT JOIN con IS NULL è l\'anti-join già visto: chi non ha corrispondenza né in solista né in gruppo.'] },
+
+  { sezione: 'Trigger', titolo: 'Un trigger che reagisce a un aggiornamento',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="suonami" id="s12-trigger2" title="mi piace automatico"
+          sql={`CREATE TRIGGER mi_piace_automatico
+AFTER UPDATE OF n_ascolti ON ascolta
+WHEN NEW.n_ascolti > 10 AND NEW.mi_piace = 0
+BEGIN
+  UPDATE ascolta SET mi_piace = 1
+  WHERE id_utente = NEW.id_utente
+    AND id_album = NEW.id_album AND numero = NEW.numero;
+END;
+
+UPDATE ascolta SET n_ascolti = n_ascolti + 1
+WHERE id_utente = 1 AND id_album = 9 AND numero = 1;
+
+SELECT n_ascolti, mi_piace FROM ascolta
+WHERE id_utente = 1 AND id_album = 9 AND numero = 1;`} />
+      </div>
+    ),
+    note: ['L\'utente 1 ha ascoltato "Neon" 10 volte senza mettere mi piace. Con l\'aggiornamento arriva a 11 e il trigger gli mette il cuore.',
+           'UPDATE OF n_ascolti limita il trigger a quella colonna: l\'UPDATE interno cambia solo mi_piace e non fa ripartire il trigger. Senza questa precauzione si rischia un ciclo.',
+           'OLD e NEW: OLD è la riga prima della modifica, NEW dopo. Nei trigger di INSERT esiste solo NEW, in quelli di DELETE solo OLD.'] },
+
+  { sezione: 'Trigger', titolo: 'Il trigger di aggiornamento in MySQL',
+    contenuto: () => (
+      <div className="stack">
+        <MySQLDiff
+          sqlite="AFTER UPDATE ... BEGIN UPDATE ascolta SET mi_piace = 1 ... END;"
+          mysql={`BEFORE UPDATE ON ascolta FOR EACH ROW
+BEGIN
+  IF NEW.n_ascolti > 10 THEN
+    SET NEW.mi_piace = 1;
+  END IF;
+END`}
+          note="MySQL permette di cambiare NEW in un trigger BEFORE: basta un SET. SQLite no, e la correzione si fa con un UPDATE dopo." />
+      </div>
+    ),
+    note: ['In MySQL un trigger BEFORE può modificare NEW prima che la riga venga scritta, quindi basta un SET. In SQLite non si può: si scrive la riga e poi la si corregge con un UPDATE.', 'Per questo lo stesso comportamento ha due forme diverse nei due DBMS.'] },
+
+  { sezione: 'Trigger', titolo: 'Trigger come registro delle modifiche',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="suonami" id="s12-log" title="storico dei cambi di piano"
+          sql={`CREATE TABLE log_piano (
+  id_log     INTEGER PRIMARY KEY,
+  id_utente  INTEGER NOT NULL,
+  vecchio    TEXT,
+  nuovo      TEXT,
+  quando     TEXT NOT NULL
+);
+
+CREATE TRIGGER registra_piano
+AFTER UPDATE OF piano ON utente
+WHEN OLD.piano <> NEW.piano
+BEGIN
+  INSERT INTO log_piano (id_utente, vecchio, nuovo, quando)
+  VALUES (OLD.id_utente, OLD.piano, NEW.piano, datetime('now'));
+END;
+
+UPDATE utente SET piano = 'premium' WHERE id_utente IN (1, 3);
+SELECT id_utente, vecchio, nuovo FROM log_piano;`} />
+      </div>
+    ),
+    note: ['Lo storico automatico è una richiesta tipica: tabella di log più trigger. Una traccia schedata chiede proprio lo storico delle variazioni di prezzo di una tabella di articoli.',
+           'Qui si aggiornano due utenti. L\'utente 1 è già premium, quindi il WHEN lo esclude: nel log compare solo l\'utente 3, da free a premium.',
+           'Il log non si aggiorna mai a mano: se qualcuno modifica la tabella, il trigger scrive. In MySQL la funzione datetime diventa NOW() e NOW() e il resto segue le regole delle due slide su MySQL.'] },
+
+  { sezione: 'Permessi', titolo: 'GRANT e REVOKE',
+    contenuto: () => (
+      <div className="stack">
+        <MySQLDiff
+          sqlite={`-- SQLite non ha utenti né permessi:
+-- il database è un file, e chi riesce
+-- ad aprirlo può fare tutto.
+-- La protezione è quella del sistema
+-- operativo sul file.`}
+          mysql={`CREATE USER 'app_suonami'@'localhost'
+  IDENTIFIED BY 'una-password-lunga';
+GRANT SELECT, INSERT, UPDATE
+  ON suonami.ascolta TO 'app_suonami'@'localhost';
+GRANT SELECT ON suonami.classifica_brani
+  TO 'app_suonami'@'localhost';
+REVOKE UPDATE ON suonami.ascolta
+  FROM 'app_suonami'@'localhost';
+SHOW GRANTS FOR 'app_suonami'@'localhost';`}
+          note="Da MySQL 8.0 GRANT non crea più l'utente: va prima CREATE USER. La password qui è un segnaposto; quella vera sta fuori dal codice. Una vista si protegge come una tabella." />
+      </div>
+    ),
+    note: ['DCL, Data Control Language: GRANT e REVOKE. In SQLite non esistono, perché il database è un file. Si mostra quindi MySQL, il caso del web multiutente. Questi comandi non si eseguono nelle slide.',
+           'Principio del minimo privilegio: l\'applicazione web si collega con un utente che può fare solo ciò che serve. Se qualcuno riesce a rompere una query, il danno resta contenuto.',
+           'Dopo REVOKE l\'utente può ancora leggere e inserire in ascolta, ma non aggiornare. SHOW GRANTS mostra cosa può fare adesso.',
+           'Nelle tracce schedate GRANT compare in due quesiti: SELECT e UPDATE su una tabella a un utente da un solo indirizzo, e permessi per ruolo in una segreteria scolastica.'] },
+
+  { sezione: 'Permessi', titolo: 'Ruoli, viste e indirizzo di provenienza',
+    contenuto: () => (
+      <div className="stack">
+        <MySQLDiff
+          sqlite="-- nessun equivalente"
+          mysql={`-- il nome dell'host limita da dove ci si collega
+CREATE USER 'redazione'@'192.0.2.10' IDENTIFIED BY '...';
+
+-- un ruolo raggruppa i permessi
+CREATE ROLE 'analista';
+GRANT SELECT ON suonami.classifica_brani TO 'analista';
+GRANT 'analista' TO 'redazione'@'192.0.2.10';`}
+          note="L'indirizzo 192.0.2.10 appartiene a un blocco riservato alla documentazione. Nei compiti scrivi quello della traccia." />
+        <Grid cols={2}>
+          <Box type="info" title="Vista come filtro">Con GRANT sulla vista utente_pubblico (modulo S11) chi la usa non vede mai email e data di nascita.</Box>
+          <Box type="warn" title="Password">Nel database non si salvano password in chiaro: si salva l'hash (modulo 14 della dispensa DBMS).</Box>
+        </Grid>
+      </div>
+    ),
+    note: ['L\'utente MySQL è identificato da nome e host. Un utente con host 192.0.2.10 non può collegarsi da altri indirizzi: è la risposta tipica alla richiesta di permessi "da un solo indirizzo IP".',
+           'I ruoli (da MySQL 8) evitano di ripetere GRANT per ogni utente: si concedono al ruolo e il ruolo si assegna alle persone.'] },
+
+  { sezione: 'Sicurezza', titolo: 'SQL injection: la query costruita a mano',
+    contenuto: () => <DimostrazioneInjection />,
+    note: ['Scenario: la pagina profilo mostra le playlist pubbliche di un utente. Il server prende l\'username digitato e lo incolla nel testo della query. Database in sola lettura, in memoria.',
+           'Prova guidata: 1) input normale, due playlist. 2) un apostrofo che fa parte del nome: la query si rompe, quindi anche gli utenti onesti vengono colpiti. 3) l\'input costruito ad arte chiude l\'apice, rende vera la condizione e commenta il resto: compaiono anche le playlist private.',
+           'Poi si passa a "Query con parametro": lo stesso input è trattato come dato, mai come codice. Nessuna playlist, nessun errore.',
+           'L\'esempio è difensivo: serve a riconoscere il difetto nel codice che si scrive. Il rimedio è nella slide successiva.'] },
+
+  { sezione: 'Sicurezza', titolo: 'Come ci si difende',
+    contenuto: () => (
+      <div className="stack">
+        <Code title="PHP con PDO: la query ha un segnaposto" lang="php"
+          code={`$st = $pdo->prepare(
+  'SELECT p.nome FROM playlist p
+   JOIN utente u ON u.id_utente = p.id_utente
+   WHERE u.username = :utente AND p.pubblica = 1'
+);
+$st->execute([':utente' => $_GET['utente']]);`} />
+        <ul>
+          <li><strong>Query con parametri</strong>: l'input non entra mai nel testo SQL.</li>
+          <li>Utente del database con i soli permessi necessari (slide precedente).</li>
+          <li>Controlli sul server su tipo e lunghezza dell'input; quelli del browser non bastano.</li>
+          <li>Nomi di tabella o colonna che arrivano dall'esterno: solo da un elenco di valori ammessi.</li>
+          <li>All'utente un messaggio generico; il dettaglio dell'errore va nel registro del server.</li>
+        </ul>
+      </div>
+    ),
+    note: ['La difesa vera è una sola: separare codice e dati. Il database riceve prima la query con il segnaposto e poi il valore, quindi il valore non può cambiare la struttura della frase.',
+           'Escape manuale degli apici: sconsigliato, perché basta dimenticarne uno. Meglio il parametro.',
+           'I parametri funzionano per i valori, non per i nomi di tabella e colonna: per quelli serve la lista di valori ammessi.',
+           'Il modulo 14 della dispensa DBMS (web e sicurezza) rifà lo stesso esempio con una pagina PHP completa.'] },
+
+  { sezione: 'Backup', titolo: 'Backup e importazione',
+    contenuto: () => (
+      <div className="stack">
+        <MySQLDiff
+          sqlite={`sqlite3 suonami.db ".dump" > backup.sql\nsqlite3 nuovo.db < backup.sql`}
+          mysql={`mysqldump -u root -p suonami > backup.sql\nmysql -u root -p suonami < backup.sql`}
+          note="Il dump è un file di testo con i comandi per ricostruire il database. In SQLite basta anche copiare il file, a database fermo." />
+        <MySQLDiff
+          sqlite={`.mode csv\n.import utenti.csv utente`}
+          mysql={`LOAD DATA LOCAL INFILE 'utenti.csv'\nINTO TABLE utente\nFIELDS TERMINATED BY ',' IGNORE 1 LINES;`}
+          note="Importare un CSV: i comandi con il punto sono del programma sqlite3, non SQL. phpMyAdmin ha una voce Importa." />
+        <Box type="warn" title="Prova il ripristino">Un backup mai ripristinato è solo una speranza: ogni tanto va riaperto davvero.</Box>
+      </div>
+    ),
+    note: ['Il comando .dump produce uno script con CREATE TABLE e INSERT: lo stesso formato dei file della cartella sql di questa dispensa.',
+           'I comandi che iniziano con il punto (.dump, .mode, .import) funzionano nel programma a riga di comando sqlite3, non nell\'esecutore delle slide né in altri client.',
+           'Backup e ripristino tornano nel modulo 14 DBMS. Qui basta saper dire qual è il comando e quando serve.'] },
+
+  { sezione: 'PRAGMA', titolo: 'PRAGMA: guardare dentro SQLite',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner db="suonami" id="s12-pragma" title="PRAGMA utili" maxRows={6}
+          sql={`PRAGMA foreign_keys;
+PRAGMA table_info(brano);
+PRAGMA foreign_key_list(brano);
+PRAGMA integrity_check;`} />
+        <p className="small muted">foreign_keys vale 1 se le chiavi esterne sono attive; foreign_key_check elenca le righe che le violano.</p>
+      </div>
+    ),
+    note: ['I PRAGMA sono comandi propri di SQLite, non standard. Servono a leggere e a cambiare il comportamento del motore.',
+           'foreign_keys: in SQLite vanno attivate a ogni connessione. L\'esecutore delle slide lo fa per te. Dentro l\'esercizio 3 si prova a spegnerle e a cercare i danni.',
+           'In MySQL l\'equivalente è il catalogo: information_schema e comandi come DESCRIBE e SHOW CREATE TABLE.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1: il trigger gemello',
+    contenuto: () => (
+      <div className="stack">
+        <SqlExercise n={1} id="s12-es1" db="suonami"
+          text="Crea il trigger solista_non_gruppo, che impedisce di inserire in solista un artista che è già un gruppo. Poi mostra con una SELECT il suo nome in sqlite_master."
+          hints={['Il trigger è BEFORE INSERT ON solista e controlla la tabella gruppo.', 'Per il messaggio usa SELECT RAISE(ABORT, \'...\').']}
+          solution={`CREATE TRIGGER solista_non_gruppo
+BEFORE INSERT ON solista
+WHEN EXISTS (SELECT 1 FROM gruppo WHERE id_artista = NEW.id_artista)
+BEGIN
+  SELECT RAISE(ABORT, 'Un artista non può essere solista e gruppo');
+END;
+SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'solista_non_gruppo';`} />
+      </div>
+    ),
+    note: ['Dopo l\'esercizio, nella stessa finestra, chi vuole prova un INSERT su solista con id_artista 17 (I Fari Spenti è un gruppo): deve fallire.',
+           'Il controllo automatico verifica solo che il trigger esista con quel nome. Il comportamento lo si prova a mano.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2: lo storico',
+    contenuto: () => (
+      <div className="stack">
+        <SqlExercise n={2} id="s12-es2" db="suonami"
+          text="Crea la tabella log_album (id_log INTEGER PRIMARY KEY, id_album, vecchio_titolo, nuovo_titolo) e un trigger che, quando cambia il titolo di un album, ci scrive i due titoli. Cambia poi il titolo dell'album 6 in 'Brina (singolo)' e mostra id_album, vecchio_titolo, nuovo_titolo del log."
+          hints={['AFTER UPDATE OF titolo ON album, con WHEN OLD.titolo <> NEW.titolo.', 'Nel corpo c\'è un INSERT INTO log_album con OLD e NEW.']}
+          solution={`CREATE TABLE log_album (
+  id_log INTEGER PRIMARY KEY,
+  id_album INTEGER NOT NULL,
+  vecchio_titolo TEXT,
+  nuovo_titolo TEXT
+);
+CREATE TRIGGER registra_titolo
+AFTER UPDATE OF titolo ON album
+WHEN OLD.titolo <> NEW.titolo
+BEGIN
+  INSERT INTO log_album (id_album, vecchio_titolo, nuovo_titolo)
+  VALUES (OLD.id_album, OLD.titolo, NEW.titolo);
+END;
+UPDATE album SET titolo = 'Brina (singolo)' WHERE id_album = 6;
+SELECT id_album, vecchio_titolo, nuovo_titolo FROM log_album;`} />
+      </div>
+    ),
+    note: ['Risultato atteso: una riga con id_album 6, vecchio titolo Brina e nuovo titolo Brina (singolo).',
+           'Se qualcuno scrive il trigger senza WHEN, il risultato è lo stesso qui. La differenza si vede aggiornando un album con lo stesso titolo: senza il controllo si scrive una riga inutile.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3: quando le chiavi esterne sono spente',
+    contenuto: () => (
+      <div className="stack">
+        <SqlExercise n={3} id="s12-es3" db="suonami"
+          text="Spegni le chiavi esterne, inserisci in brano una riga con id_album 99 (album che non esiste), numero 1, titolo 'Fantasma', durata 100, esplicito 0, genere 'Pop'. Poi usa il PRAGMA che elenca le violazioni."
+          hints={['PRAGMA foreign_keys = OFF; poi un normale INSERT.', 'Il PRAGMA da usare comincia con foreign_key_...']}
+          solution={`PRAGMA foreign_keys = OFF;
+INSERT INTO brano (id_album, numero, titolo, durata_sec, esplicito, genere)
+VALUES (99, 1, 'Fantasma', 100, 0, 'Pop');
+PRAGMA foreign_key_check;`} />
+      </div>
+    ),
+    note: ['Il risultato indica la tabella (brano), la riga, la tabella padre (album) e quale chiave esterna è violata.',
+           'Messaggio da portare via: se si importano dati con le chiavi esterne spente, il controllo si fa dopo. Un database con righe orfane funziona finché nessuno le cerca.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4: verificare la totalità',
+    contenuto: () => (
+      <div className="stack">
+        <SqlExercise n={4} id="s12-es4" db="suonami"
+          text="Inserisci l'artista 'Senza ruolo' (paese 'IT'), poi scrivi la query che trova gli artisti che non sono né solisti né gruppi (colonne id_artista, nome_arte)."
+          hints={['La query della slide sulla totalità fa al caso tuo.', 'In alternativa usa due NOT IN sulle tabelle solista e gruppo.']}
+          solution={`INSERT INTO artista (nome_arte, paese) VALUES ('Senza ruolo', 'IT');
+SELECT a.id_artista, a.nome_arte
+FROM artista a
+WHERE a.id_artista NOT IN (SELECT id_artista FROM solista)
+  AND a.id_artista NOT IN (SELECT id_artista FROM gruppo);`} />
+      </div>
+    ),
+    note: ['Risultato atteso: una riga, l\'artista appena inserito con id 25.',
+           'NOT IN è sicuro qui perché id_artista è chiave primaria e non contiene NULL. Con colonne che possono essere NULL il NOT IN darebbe risultati sbagliati (modulo S09).'] },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>Un trigger fa rispettare regole che CHECK e chiavi non esprimono. In MySQL ha una sintassi diversa.</li>
+          <li>GRANT e REVOKE assegnano permessi solo nei DBMS client-server.</li>
+          <li>L'input degli utenti entra nelle query solo come parametro.</li>
+          <li>Un backup si prova a ripristinare.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Domande sul modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=12" stesso label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Teoria</h3><p className="small">Web e sicurezza.</p><ActivityBadge href={LINK.dbms.modulo(14)} label="DBMS, modulo 14" icon="📘" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Le query della seconda prova.</p><ActivityBadge href="../modulo-13-verso-esame/slide.html" stesso label="Lezione S13" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['Chiusura. Il laboratorio permette di provare i trigger su qualsiasi database senza paura di rompere nulla: il pulsante Ripristina rifà tutto.',
+           'Segue la lezione S13: le richieste SQL tipiche della seconda prova, su tre casi diversi da Suonami.'] },
+];
+
+Deck.mount(slides, { modulo: 'S12', nome: 'Trigger, permessi e sicurezza', sottotitolo: 'Dispensa SQL', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>

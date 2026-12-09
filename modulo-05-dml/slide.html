@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DML · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+const { Box, Grid, Card, Btn, Chip, Table, Flow, ActivityBadge } = UI;
+const { SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+const VIOLAZIONI = {
+  unique: { etichetta: 'UNIQUE', sql: `-- lo username «giulia_b» esiste già
+INSERT INTO utente (username, email, data_nascita, data_iscrizione, piano)
+VALUES ('giulia_b', 'altra@example.org', '2008-01-01', '2026-12-01', 'free');` },
+  check: { etichetta: 'CHECK', sql: `-- il piano «gold» non è tra quelli ammessi
+INSERT INTO utente (username, email, data_nascita, data_iscrizione, piano)
+VALUES ('nuovo_utente', 'nuovo@example.org', '2008-01-01', '2026-12-01', 'gold');` },
+  notnull: { etichetta: 'NOT NULL', sql: `-- il nome d'arte è obbligatorio
+INSERT INTO artista (nome_arte, paese) VALUES (NULL, 'IT');` },
+  fk: { etichetta: 'FOREIGN KEY', sql: `-- l'artista 999 non esiste
+INSERT INTO album (titolo, anno, tipo, id_artista)
+VALUES ('Senza autore', 2026, 'album', 999);` },
+  restrict: { etichetta: 'RESTRICT', sql: `-- l'artista 1 ha degli album: la cancellazione è vietata
+DELETE FROM artista WHERE id_artista = 1;` },
+};
+
+function Violazioni() {
+  const [k, setK] = useState('unique');
+  return (
+    <div className="stack">
+      <div className="row">
+        {Object.keys(VIOLAZIONI).map(c => (
+          <Btn key={c} small variant={c === k ? 'primary' : 'ghost'} onClick={() => setK(c)}>{VIOLAZIONI[c].etichetta}</Btn>
+        ))}
+      </div>
+      <SqlRunner key={k} db="suonami" title={'violazione ' + VIOLAZIONI[k].etichetta} sql={VIOLAZIONI[k].sql} />
+    </div>
+  );
+}
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'DML: inserire, modificare, cancellare',
+    sottotitolo: 'INSERT, UPDATE, DELETE e transazioni: cambiare i dati senza rompere le regole.',
+    note: ['Fin qui si è costruita la struttura. Ora si lavora sui dati: tre istruzioni e una regola di prudenza, le transazioni.',
+           'Ogni esempio gira nel browser su Suonami; il pulsante Ripristina database riporta tutto allo stato iniziale.'] },
+
+  { sezione: 'INSERT', titolo: 'INSERT: aggiungere una riga',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Si elencano le colonne e poi i valori, nello stesso ordine. Le colonne omesse prendono il valore predefinito (o NULL).</p>
+        <SqlRunner db="suonami" title="INSERT" id="s05-insert1" sql={`INSERT INTO utente (username, email, data_nascita, data_iscrizione)
+VALUES ('nuova.voce', 'nuova.voce@example.org', '2008-04-12', '2026-12-01');
+
+SELECT id_utente, username, piano FROM utente WHERE username = 'nuova.voce';`} />
+        <Box type="tip" title="Notare">L&apos;id non è stato scritto: INTEGER PRIMARY KEY lo assegna da solo. Il piano non è stato scritto: vale il DEFAULT, «free».</Box>
+      </div>
+    ),
+    note: ['Si scrive sempre l\'elenco delle colonne: se un giorno si aggiunge una colonna alla tabella, l\'INSERT continua a funzionare.',
+           'Si noti il piano: è comparso «free» senza averlo scritto, grazie al DEFAULT definito nel modulo sul DDL.'] },
+
+  { sezione: 'INSERT', titolo: 'INSERT di più righe in un colpo solo',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Dopo VALUES si possono scrivere più gruppi di valori separati da virgole: un solo comando, una sola esecuzione.</p>
+        <SqlRunner db="suonami" title="INSERT multi-riga" id="s05-insert2" maxRows={6} sql={`INSERT INTO genere (nome, descrizione, genere_padre) VALUES
+  ('Emo', 'Punk emotivo', 'Punk rock'),
+  ('Shoegaze', 'Chitarre rumorose e voci lontane', 'Alternative rock'),
+  ('Ambient', NULL, 'Elettronica');
+
+SELECT nome, genere_padre FROM genere ORDER BY rowid DESC LIMIT 4;`} />
+        <p className="small muted">Se una riga viola un vincolo, l&apos;intera istruzione fallisce e nessuna delle righe viene inserita.</p>
+      </div>
+    ),
+    note: ['Il genere padre deve già esistere: Punk rock, Alternative rock ed Elettronica ci sono. Per questo i tre inserimenti passano.',
+           'Una INSERT multi-riga è atomica: o entrano tutte le righe o nessuna. Se l\'ultima riga ha un errore, le prime due non restano.'] },
+
+  { sezione: 'INSERT', titolo: 'INSERT ... SELECT: copiare righe da una query',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Al posto di VALUES si può usare una SELECT: le righe che produce vengono inserite. Qui: una nuova playlist con tutti i brani dell&apos;album 3.</p>
+        <SqlRunner db="suonami" title="INSERT ... SELECT" id="s05-insert3" maxRows={5} sql={`INSERT INTO playlist (id_playlist, nome, pubblica, data_creazione, id_utente)
+VALUES (13, 'Nove vite', 1, '2026-12-01', 1);
+
+INSERT INTO contiene (id_playlist, id_album, numero, posizione, data_aggiunta)
+SELECT 13, id_album, numero, numero, '2026-12-01'
+FROM brano
+WHERE id_album = 3;
+
+SELECT * FROM contiene WHERE id_playlist = 13;`} />
+      </div>
+    ),
+    note: ['La SELECT produce quattro righe, una per brano. Le colonne dell\'elenco devono essere quante e dello stesso tipo di quelle della tabella di destinazione.',
+           'Come posizione si riusa il numero di traccia, che dentro un album è già unico: così il vincolo UNIQUE su playlist e posizione è rispettato.'] },
+
+  { sezione: 'Vincoli', titolo: 'Violare i vincoli: leggere l\'errore',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Scegli un vincolo, esegui e leggi il messaggio: dice quale regola è stata violata e su quale colonna.</p>
+        <Violazioni />
+      </div>
+    ),
+    note: ['Ogni pulsante carica un\'istruzione sbagliata apposta. Il messaggio originale di SQLite è sempre sotto la traduzione: conviene imparare a riconoscerlo, perché in un DBMS vero lo si legge in inglese.',
+           'Nessun dato viene modificato: il vincolo rifiuta l\'istruzione, quindi il database resta com\'era.'] },
+
+  { sezione: 'UPDATE', titolo: 'UPDATE: cambiare righe esistenti',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">SET dice che cosa cambiare, WHERE dice dove. L&apos;espressione a destra può usare i valori attuali della riga.</p>
+        <SqlRunner db="suonami" title="UPDATE" id="s05-update1" sql={`UPDATE utente SET piano = 'premium' WHERE username = 'sofia04';
+
+UPDATE ascolta SET n_ascolti = n_ascolti + 1
+WHERE id_utente = 1 AND id_album = 9 AND numero = 1;
+
+SELECT id_utente, id_album, numero, n_ascolti FROM ascolta WHERE id_utente = 1 AND id_album = 9;`} />
+      </div>
+    ),
+    note: ['Il primo UPDATE tocca una riga sola: l\'utente sofia04. Il messaggio sotto l\'editor dice quante righe sono state modificate: è il primo controllo da fare.',
+           'Il secondo usa il valore precedente: n_ascolti passa da 10 a 11.'] },
+
+  { sezione: 'UPDATE', titolo: 'UPDATE senza WHERE: tutta la tabella',
+    contenuto: () => (
+      <div className="stack">
+        <Box type="danger" title="Senza WHERE la modifica vale per ogni riga">
+          È l&apos;errore più costoso di SQL. Esegui, guarda il risultato, poi premi <strong>Ripristina database</strong>.
+        </Box>
+        <SqlRunner db="suonami" title="UPDATE senza WHERE" sql={`UPDATE utente SET piano = 'free';
+
+SELECT DISTINCT piano FROM utente;`} />
+        <p className="small">Abitudine sana: prima si scrive la SELECT con lo stesso WHERE, si guardano le righe, poi si cambia SELECT in UPDATE.</p>
+      </div>
+    ),
+    note: ['In un database vero non c\'è un Ripristina: senza copia di sicurezza o transazione aperta, il danno resta. Per questo si prova prima la SELECT.',
+           'Il DISTINCT mostra che tutti i venticinque utenti ora hanno lo stesso piano.'] },
+
+  { sezione: 'DELETE', titolo: 'DELETE: togliere righe',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Stessa regola dell&apos;UPDATE: il WHERE decide quali righe spariscono. Senza WHERE si svuota la tabella.</p>
+        <SqlRunner db="suonami" title="DELETE" id="s05-delete1" sql={`SELECT * FROM segue WHERE id_seguace = 3;
+
+DELETE FROM segue WHERE id_seguace = 3;
+
+SELECT * FROM segue WHERE id_seguace = 3;`} />
+        <p className="small muted">La seconda SELECT restituisce zero righe: le colonne restano, i dati no.</p>
+      </div>
+    ),
+    note: ['Prima si guarda che cosa verrà cancellato, poi si cancella, poi si controlla. Sono due righe in più che evitano molti guai.',
+           'L\'utente 3 segue due persone: dopo il DELETE non segue più nessuno.'] },
+
+  { sezione: 'DELETE', titolo: 'Le cascate: cancellare un utente',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Le chiavi esterne con ON DELETE CASCADE portano con sé le righe collegate. Il numeretto tra parentesi si chiama subquery: per ora leggilo come «il numero di righe».</p>
+        <SqlRunner db="suonami" title="cascate" id="s05-cascade" sql={`SELECT (SELECT count(*) FROM playlist WHERE id_utente = 3) AS playlist,
+       (SELECT count(*) FROM contiene WHERE id_playlist IN (3, 4)) AS brani_nelle_playlist;
+
+DELETE FROM utente WHERE id_utente = 3;
+
+SELECT (SELECT count(*) FROM playlist WHERE id_utente = 3) AS playlist,
+       (SELECT count(*) FROM contiene WHERE id_playlist IN (3, 4)) AS brani_nelle_playlist;`} />
+        <p className="small muted">Spariscono anche i legami di segue e gli ascolti dell&apos;utente: ogni tabella che lo riferisce ha il suo ON DELETE CASCADE.</p>
+      </div>
+    ),
+    note: ['Un solo DELETE su utente elimina due playlist, i sei brani che contenevano, i legami di segue e gli ascolti.',
+           'È comodo e pericoloso insieme: per questo la scelta tra CASCADE, SET NULL e RESTRICT si fa a progetto, tabella per tabella.'] },
+
+  { sezione: 'UPSERT', titolo: 'UPSERT: inserire oppure aggiornare',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Un ascolto nuovo si inserisce; se l&apos;utente aveva già ascoltato il brano, si incrementa il contatore. Esegui due volte per vederlo salire.</p>
+        <SqlRunner db="suonami" title="UPSERT" id="s05-upsert" sql={`INSERT INTO ascolta (id_utente, id_album, numero, n_ascolti, ultimo_ascolto, mi_piace)
+VALUES (1, 9, 1, 1, '2026-12-01 18:30:00', 0)
+ON CONFLICT (id_utente, id_album, numero)
+DO UPDATE SET n_ascolti = n_ascolti + 1, ultimo_ascolto = excluded.ultimo_ascolto;
+
+SELECT * FROM ascolta WHERE id_utente = 1 AND id_album = 9;`} />
+        <MySQLDiff sqlite={'ON CONFLICT (id_utente, id_album, numero)\nDO UPDATE SET n_ascolti = n_ascolti + 1,\n  ultimo_ascolto = excluded.ultimo_ascolto;'}
+          mysql={'ON DUPLICATE KEY UPDATE n_ascolti = n_ascolti + 1,\n  ultimo_ascolto = VALUES(ultimo_ascolto);'}
+          note="MySQL non nomina le colonne del conflitto: scatta su qualunque chiave primaria o UNIQUE violata. excluded.colonna diventa VALUES(colonna)." />
+      </div>
+    ),
+    note: ['«excluded» è la riga che si stava per inserire: serve per riusare i suoi valori nella parte di aggiornamento.',
+           'Il vantaggio rispetto a leggere e poi scegliere tra INSERT e UPDATE è che l\'operazione è una sola e non si può incrociare con quella di un altro utente.'] },
+
+  { sezione: 'Transazioni', titolo: 'Transazioni: BEGIN, COMMIT, ROLLBACK',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Una transazione raggruppa più istruzioni: o valgono tutte (COMMIT) o non vale nessuna (ROLLBACK).</p>
+        <SqlRunner db="suonami" title="rollback" id="s05-tx1" sql={`BEGIN;
+DELETE FROM ascolta;
+SELECT count(*) AS dentro_la_transazione FROM ascolta;
+ROLLBACK;
+SELECT count(*) AS dopo_il_rollback FROM ascolta;`} />
+        <p className="small muted">La tabella ascolta è stata svuotata e poi ripristinata dal ROLLBACK: la modifica non è mai diventata definitiva.</p>
+      </div>
+    ),
+    note: ['È la A di ACID, vista nel modulo 3 della dispensa di basi di dati: atomicità, tutto o niente.',
+           'Dentro la transazione la tabella è vuota per chi l\'ha cambiata; dopo il ROLLBACK i quarantun ascolti tornano.'] },
+
+  { sezione: 'Transazioni', titolo: 'Riordinare una playlist in transazione',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Per scambiare le posizioni 1 e 2 serve un valore di passaggio: due righe non possono avere la stessa posizione nemmeno per un istante.</p>
+        <SqlRunner db="suonami" title="scambio posizioni" id="s05-tx2" sql={`BEGIN;
+UPDATE contiene SET posizione = 99 WHERE id_playlist = 3 AND posizione = 1;
+UPDATE contiene SET posizione = 1  WHERE id_playlist = 3 AND posizione = 2;
+UPDATE contiene SET posizione = 2  WHERE id_playlist = 3 AND posizione = 99;
+COMMIT;
+
+SELECT posizione, id_album, numero FROM contiene WHERE id_playlist = 3 ORDER BY posizione;`} />
+        <MySQLDiff sqlite={'BEGIN;\n...\nCOMMIT;'} mysql={'START TRANSACTION;\n...\nCOMMIT;'}
+          note="In MySQL l'autocommit è attivo: ogni istruzione fuori da una transazione è subito definitiva. START TRANSACTION (o BEGIN) lo sospende fino a COMMIT o ROLLBACK." />
+      </div>
+    ),
+    note: ['Se la connessione cadesse dopo il primo UPDATE, senza transazione la playlist resterebbe con una posizione 99. Con la transazione, al riavvio non si vede nulla di tutto questo.',
+           'Il valore 99 rispetta il CHECK posizione >= 1: per questo non si usa 0 o un numero negativo.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1: registrare un utente',
+    contenuto: () => (
+      <SqlExercise n={1} id="s05-e1" db="suonami"
+        text="Registra l'utente nuova.voce, email nuova.voce@example.org, nato il 2008-04-12, iscritto il 2026-12-01, con piano studenti. L'id lo assegna il database."
+        hints={['Elenca le colonne dopo il nome della tabella, senza id_utente.']}
+        solution={`INSERT INTO utente (username, email, data_nascita, data_iscrizione, piano)
+VALUES ('nuova.voce', 'nuova.voce@example.org', '2008-04-12', '2026-12-01', 'studenti');`} />
+    ),
+    note: ['Il confronto controlla lo stato finale della tabella, quindi vale qualunque ordine delle colonne.', 'Errori frequenti: dimenticare gli apici sulle date o scrivere un piano che il CHECK non ammette.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2: un aggiornamento mirato',
+    contenuto: () => (
+      <SqlExercise n={2} id="s05-e2" db="suonami"
+        text="Porta al piano premium tutti gli utenti con piano studenti che si sono iscritti prima del 2022-01-01."
+        hints={['Le date sono testo nel formato AAAA-MM-GG: si confrontano con < come i numeri.', 'Due condizioni nel WHERE, unite da AND.']}
+        solution={`UPDATE utente SET piano = 'premium'
+WHERE piano = 'studenti' AND data_iscrizione < '2022-01-01';`} />
+    ),
+    note: ['Il formato ISO delle date fa sì che il confronto tra stringhe coincida con quello tra date.', 'Conviene provare prima con una SELECT: quanti utenti sono? La risposta attesa è tre.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3: una playlist da una query',
+    contenuto: () => (
+      <SqlExercise n={3} id="s05-e3" db="suonami"
+        text="Crea la playlist 13 «Notti di jazz» (pubblica, creata il 2026-12-01, dell'utente 21). Poi copiaci con una sola INSERT ... SELECT tutti i brani dell'album 18: posizione uguale al numero di traccia, data_aggiunta 2026-12-01."
+        hints={['Prima la playlist, poi le righe di contiene: la chiave esterna lo pretende.', 'Nella SELECT le costanti (13 e la data) si scrivono come colonne.']}
+        solution={`INSERT INTO playlist (id_playlist, nome, pubblica, data_creazione, id_utente)
+VALUES (13, 'Notti di jazz', 1, '2026-12-01', 21);
+INSERT INTO contiene (id_playlist, id_album, numero, posizione, data_aggiunta)
+SELECT 13, id_album, numero, numero, '2026-12-01' FROM brano WHERE id_album = 18;`} />
+    ),
+    note: ['Due istruzioni, in quest\'ordine. Se si invertono, la seconda fallisce con un errore di chiave esterna.', 'L\'album 18 ha due brani, quindi la playlist ne avrà due.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4: cancellare con criterio',
+    contenuto: () => (
+      <SqlExercise n={4} id="s05-e4" db="suonami"
+        text="Elimina dalla tabella segue tutti i legami creati prima del 2026-03-01."
+        hints={['La colonna con la data si chiama dal.']}
+        solution={`DELETE FROM segue WHERE dal < '2026-03-01';`} />
+    ),
+    note: ['Si può controllare l\'effetto con una SELECT prima e dopo. Le righe cancellate sono sei.', 'Chi scrive DELETE FROM segue senza WHERE svuota la tabella: il confronto lo segnala come diverso.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 5: un ascolto in più',
+    contenuto: () => (
+      <SqlExercise n={5} id="s05-e5" db="suonami"
+        text="L'utente 3 ascolta di nuovo «Estuario» (album 5, traccia 2) il 2026-12-01 alle 09:00:00, senza mettere «mi piace». Scrivi un'unica istruzione che inserisca l'ascolto se non c'è e, se c'è già, aumenti n_ascolti di uno e aggiorni ultimo_ascolto."
+        hints={['Parti da un INSERT con n_ascolti uguale a 1.', 'Poi ON CONFLICT con la chiave primaria di ascolta e DO UPDATE SET.']}
+        solution={`INSERT INTO ascolta (id_utente, id_album, numero, n_ascolti, ultimo_ascolto, mi_piace)
+VALUES (3, 5, 2, 1, '2026-12-01 09:00:00', 0)
+ON CONFLICT (id_utente, id_album, numero)
+DO UPDATE SET n_ascolti = n_ascolti + 1, ultimo_ascolto = excluded.ultimo_ascolto;`} />
+    ),
+    note: ['L\'utente 3 aveva già ascoltato Estuario trentatré volte: dopo l\'esercizio deve risultare 34.', 'Il caso opposto, un brano mai ascoltato, passa dalla parte INSERT dello stesso comando.'] },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>INSERT aggiunge, UPDATE cambia, DELETE toglie: gli ultimi due senza WHERE agiscono su tutta la tabella.</li>
+          <li>I vincoli rifiutano le istruzioni sbagliate, le cascate propagano le cancellazioni.</li>
+          <li>Più modifiche che devono andare insieme si racchiudono in una transazione.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz del modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=5" stesso label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">Transazioni e ACID.</p><ActivityBadge href={LINK.dbms.modulo(3)} label="DBMS 3" icon="📘" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Interrogare una tabella.</p><ActivityBadge href="../modulo-06-select/slide.html" stesso label="Modulo S06" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['Tre idee: modificare, proteggere con i vincoli, raggruppare con le transazioni. Il passo successivo è leggere i dati con SELECT.'] },
+];
+
+Deck.mount(slides, { modulo: 'S05', nome: 'DML', sottotitolo: 'Inserire, modificare, cancellare', corso: 'sql', indice: '../index.html' });
+
+</script>
+</body>
+</html>

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interrogazioni su una tabella · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { Box, Grid, Card, Table, Flow, Steps, ActivityBadge } = UI;
+const { SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+const Q = ({ children }) => <code className="mono hl">{children}</code>;
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'Interrogare una tabella',
+    sottotitolo: 'SELECT, WHERE, ORDER BY e il resto: leggere i dati di Suonami, una tabella alla volta.',
+    note: ['Si lavora con una sola tabella per volta. Il collegamento tra tabelle arriva nel modulo sui JOIN.',
+           'Ogni slide propone una query da eseguire e modificare: conviene provare a cambiarla prima di passare oltre.'] },
+
+  { sezione: 'La forma', titolo: 'Come si legge una SELECT',
+    contenuto: () => (
+      <div className="stack-lg">
+        <Flow steps={[
+          { icon: '1', label: 'FROM', sub: 'quale tabella', color: 'var(--info)' },
+          { icon: '2', label: 'WHERE', sub: 'quali righe', color: 'var(--accent)' },
+          { icon: '3', label: 'SELECT', sub: 'quali colonne', color: 'var(--success)' },
+          { icon: '4', label: 'ORDER BY', sub: 'in che ordine', color: 'var(--purple)' },
+          { icon: '5', label: 'LIMIT', sub: 'quante righe', color: 'var(--warn)' },
+        ]} />
+        <Box type="info" title="L'ordine di scrittura non è quello di esecuzione">
+          Si scrive SELECT per prima, ma il database parte da FROM, scarta le righe con WHERE e solo alla fine sceglie le colonne. Per questo, in MySQL e nella maggior parte dei DBMS, un alias dato nella SELECT non si può usare nel WHERE. SQLite lo tollera: meglio non abituarsi.
+        </Box>
+      </div>
+    ),
+    note: ['Il percorso a cinque tappe vale per tutte le query di questo modulo. Conviene tenerlo a mente come una linea di montaggio.',
+           'L\'alias nel WHERE è un caso in cui SQLite è più permissivo degli altri: in MySQL dà «Unknown column». Per l\'esame conviene evitarlo.'] },
+
+  { sezione: 'SELECT e FROM', titolo: 'SELECT e FROM: colonne, asterisco, alias',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Dopo SELECT si elencano le colonne volute. <span className="mono">*</span> le prende tutte. <span className="mono">AS</span> dà un nome alla colonna del risultato.</p>
+        <SqlRunner db="suonami" title="SELECT e FROM" id="s06-select" showSchema maxRows={4} sql={`SELECT nome_arte, paese FROM artista;
+
+SELECT titolo AS "titolo del brano", durata_sec AS secondi FROM brano;`} />
+      </div>
+    ),
+    note: ['Il pulsante Schema apre l\'elenco delle tabelle con le loro colonne: serve per non scrivere nomi a memoria.',
+           'La query con * è comoda per esplorare, ma nel codice di un\'applicazione si elencano le colonne: se la tabella cambia, il risultato non cambia a sorpresa.'] },
+
+  { sezione: 'WHERE', titolo: 'WHERE: scegliere le righe con un confronto',
+    contenuto: () => (
+      <div className="stack">
+        <div className="grid" style={{ '--cols': 2 }}>
+          <Table mono head={['Operatore', 'Significato']} rows={[['=', 'uguale'], ['<>  oppure  !=', 'diverso'], ['<  <=', 'minore, minore o uguale'], ['>  >=', 'maggiore, maggiore o uguale']]} />
+          <p className="small">I testi vanno tra apici singoli. Il confronto di testi con <span className="mono">=</span> distingue maiuscole e minuscole.</p>
+        </div>
+        <SqlRunner db="suonami" title="WHERE" id="s06-where" maxRows={5} sql={`SELECT titolo, durata_sec FROM brano WHERE durata_sec > 240;`} />
+      </div>
+    ),
+    note: ['Quattro righe di tabella bastano: sono gli stessi operatori di qualunque linguaggio, con il diverso scritto <> in SQL standard.',
+           'Cambiare 240 con 300 e rieseguire è il modo più rapido per capire come filtra: dalle otto righe iniziali si passa a una sola.'] },
+
+  { sezione: 'WHERE', titolo: 'AND, OR, NOT e la precedenza',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">AND lega più forte di OR. Nella prima query il filtro sulla durata vale solo per il Pop, nella seconda per entrambi i generi. Confronta i risultati.</p>
+        <SqlRunner db="suonami" title="precedenza" id="s06-logic" maxRows={5} sql={`SELECT titolo, genere, durata_sec FROM brano
+WHERE genere = 'Trap' OR genere = 'Pop' AND durata_sec > 220;
+
+SELECT titolo, genere, durata_sec FROM brano
+WHERE (genere = 'Trap' OR genere = 'Pop') AND durata_sec > 220;`} />
+        <Box type="warn" title="Parentesi sempre">Quando si mescolano AND e OR si mettono le parentesi, anche se non servono: chi legge non deve ricordare le precedenze.</Box>
+      </div>
+    ),
+    note: ['«Nove» (176 secondi) compare nella prima query e non nella seconda: nella prima la condizione sulla durata riguarda solo il Pop.',
+           'NOT nega una condizione: WHERE NOT tipo = \'album\' dà gli EP e i singoli.'] },
+
+  { sezione: 'WHERE', titolo: 'BETWEEN e IN',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">BETWEEN include gli estremi. IN confronta con un elenco di valori, al posto di tanti OR.</p>
+        <SqlRunner db="suonami" title="BETWEEN e IN" id="s06-between" maxRows={5} sql={`SELECT titolo, anno, tipo FROM album
+WHERE anno BETWEEN 2020 AND 2023 AND tipo IN ('EP', 'singolo');
+
+SELECT username, piano, data_iscrizione FROM utente
+WHERE piano IN ('premium', 'studenti') AND data_iscrizione >= '2025-01-01';`} />
+      </div>
+    ),
+    note: ['BETWEEN 2020 AND 2023 equivale a anno >= 2020 AND anno <= 2023, quindi comprende anche il 2020 e il 2023.',
+           'Le date sono testo nel formato AAAA-MM-GG, quindi il confronto con >= funziona come per i numeri.'] },
+
+  { sezione: 'WHERE', titolo: 'LIKE: cercare dentro il testo',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small"><span className="mono">%</span> sta per qualsiasi sequenza di caratteri, anche vuota. <span className="mono">_</span> sta per un carattere solo.</p>
+        <SqlRunner db="suonami" title="LIKE" id="s06-like" maxRows={4} sql={`SELECT nome_arte FROM artista WHERE nome_arte LIKE 'l%';
+
+SELECT nome_arte FROM artista WHERE nome_arte LIKE '_a%';`} />
+        <MySQLDiff sqlite={"WHERE nome_arte LIKE 'l%'\n-- ignora maiuscole e minuscole\n-- (solo per le lettere ASCII)"}
+          mysql={"WHERE nome_arte LIKE 'l%'\n-- dipende dalla collation:\n-- utf8mb4_unicode_ci la ignora\nWHERE nome_arte LIKE BINARY 'L%'"}
+          note="In SQLite LIKE non distingue Lara da lara; per distinguerle c'è GLOB. In MySQL la risposta dipende dalla collation della colonna, e quella di Suonami è insensibile." />
+      </div>
+    ),
+    note: ['La prima query trova Lara Vento, Le Mareggiate e Leo Quarzo anche se nel confronto c\'è la «l» minuscola.',
+           'La seconda cerca nomi con «a» come seconda lettera: Dario, Kappa, Lara, Sara.'] },
+
+  { sezione: 'WHERE', titolo: 'IS NULL: cercare il valore mancante',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">NULL non è uguale a niente, nemmeno a NULL: il confronto <span className="mono">= NULL</span> non restituisce mai righe. Si usa <span className="mono">IS NULL</span>.</p>
+        <SqlRunner db="suonami" title="IS NULL" id="s06-null" maxRows={6} sql={`SELECT nome FROM genere WHERE genere_padre = NULL;
+
+SELECT nome FROM genere WHERE genere_padre IS NULL;`} />
+        <p className="small muted">I generi senza padre sono le radici dell&apos;albero: cinque. Il contrario è <span className="mono">IS NOT NULL</span>.</p>
+      </div>
+    ),
+    note: ['La prima query non dà errore: dà zero righe, ed è il bug silenzioso più comune per chi viene da altri linguaggi.',
+           'Nel diagramma E/R i generi radice sono quelli con cardinalità (0,1) sul ruolo «figlio» di SOTTOGENERE_DI.'] },
+
+  { sezione: 'Ordinare', titolo: 'ORDER BY: mettere in ordine',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">ASC è l&apos;ordine crescente (predefinito), DESC il decrescente. Più criteri si separano con la virgola: il secondo vale a parità del primo.</p>
+        <SqlRunner db="suonami" title="ORDER BY" id="s06-order" maxRows={6} sql={`SELECT titolo, genere, durata_sec FROM brano
+ORDER BY genere, durata_sec DESC;`} />
+      </div>
+    ),
+    note: ['I brani sono ordinati per genere in ordine alfabetico e, dentro ogni genere, dal più lungo al più corto.',
+           'Senza ORDER BY l\'ordine delle righe non è garantito, anche se spesso sembra costante: non ci si deve contare.'] },
+
+  { sezione: 'Ordinare', titolo: 'LIMIT e OFFSET: le classifiche',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">LIMIT taglia il risultato alle prime n righe; OFFSET ne salta altre prima di cominciare. Insieme a ORDER BY fanno le classifiche e le pagine.</p>
+        <SqlRunner db="suonami" title="LIMIT" id="s06-limit" maxRows={5} sql={`-- i tre brani più brevi
+SELECT titolo, durata_sec FROM brano ORDER BY durata_sec LIMIT 3;
+
+-- seconda pagina di una classifica a pagine da 5 righe
+SELECT titolo, durata_sec FROM brano ORDER BY durata_sec DESC LIMIT 5 OFFSET 5;`} />
+        <MySQLDiff sqlite="LIMIT 5 OFFSET 5" mysql={'LIMIT 5 OFFSET 5\nLIMIT 5, 5   -- stessa cosa: prima l\'offset'}
+          note="La forma LIMIT n OFFSET m è uguale nei due sistemi. SQL Server usa TOP, che qui non esiste." />
+      </div>
+    ),
+    note: ['LIMIT senza ORDER BY dà righe qualsiasi: il taglio ha senso solo dopo un ordinamento.',
+           'MySQL accetta anche la forma abbreviata con la virgola, ma l\'ordine dei due numeri è invertito: conviene usare sempre OFFSET.'] },
+
+  { sezione: 'Duplicati', titolo: 'DISTINCT: togliere i duplicati',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Una SELECT non toglie le righe uguali. DISTINCT le riduce a una e vale per l&apos;intera riga prodotta, non per la prima colonna.</p>
+        <SqlRunner db="suonami" title="DISTINCT" id="s06-distinct" maxRows={5} sql={`SELECT anno FROM album ORDER BY anno DESC;
+
+SELECT DISTINCT anno FROM album ORDER BY anno DESC;`} />
+        <p className="small muted">Venti album, tredici anni diversi.</p>
+      </div>
+    ),
+    note: ['Il risultato della prima query ripete gli anni; la seconda li elenca una volta sola. Il conteggio delle righe sotto la tabella lo conferma.',
+           'DISTINCT su più colonne toglie solo le righe uguali in tutte le colonne: SELECT DISTINCT tipo, anno restituisce le coppie diverse.'] },
+
+  { sezione: 'Espressioni', titolo: 'Espressioni calcolate',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Nella SELECT si possono scrivere calcoli. Attenzione: in SQLite la divisione tra interi è intera. Per i decimali basta un numero con la virgola, come 60.0.</p>
+        <SqlRunner db="suonami" title="espressioni" id="s06-expr" maxRows={4} sql={`SELECT titolo,
+       durata_sec / 60 AS minuti,
+       durata_sec % 60 AS secondi,
+       round(durata_sec / 60.0, 1) AS minuti_decimali,
+       (durata_sec / 60) || ':' || printf('%02d', durata_sec % 60) AS durata
+FROM brano
+ORDER BY durata_sec DESC;`} />
+        <MySQLDiff sqlite={"durata_sec / 60   -- 6 (intero)\nprintf('%02d', n)\n(a) || ':' || (b)"}
+          mysql={"durata_sec / 60   -- 6.8667 (decimale)\ndurata_sec DIV 60  -- 6\nCONCAT(m, ':', LPAD(s, 2, '0'))"}
+          note="In MySQL la barra dà sempre un decimale e || è l'operatore OR, non la concatenazione." />
+      </div>
+    ),
+    note: ['Blue Rimini dura 412 secondi: sei minuti e cinquantadue secondi, scritto 6:52 dalla colonna durata.',
+           'Il doppio trattino verticale concatena i testi in SQLite e nello standard; in MySQL si usa CONCAT. È uno dei punti dove cambiare DBMS rompe una query.'] },
+
+  { sezione: 'Metodo', titolo: 'Dal testo alla query, un pezzo alla volta',
+    contenuto: () => (
+      <Steps mode="cumulative" steps={[
+        { title: 'La richiesta', content: <p>«I titoli e la durata dei brani espliciti più lunghi di tre minuti, dal più lungo al più corto, solo i primi due.»</p> },
+        { title: 'Tabella e colonne', content: <p>Dai brani: <Q>SELECT titolo, durata_sec FROM brano</Q></p> },
+        { title: 'Le condizioni', content: <p>Espliciti e oltre 180 secondi: <Q>WHERE esplicito = 1 AND durata_sec &gt; 180</Q></p> },
+        { title: 'Ordine e taglio', content: <div className="stack"><p><Q>ORDER BY durata_sec DESC LIMIT 2</Q></p>
+          <SqlRunner db="suonami" title="query completa" sql={`SELECT titolo, durata_sec FROM brano
+WHERE esplicito = 1 AND durata_sec > 180
+ORDER BY durata_sec DESC
+LIMIT 2;`} /></div> },
+      ]} />
+    ),
+    note: ['È il metodo da usare in verifica: si sottolinea ogni parte della richiesta e la si traduce in una clausola.',
+           'Il risultato atteso è Gatto nero e Faro spento. Chi legge la richiesta con calma di solito la scrive giusta al primo colpo.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1: gli artisti stranieri',
+    contenuto: () => (
+      <SqlExercise n={1} id="s06-e1" db="suonami"
+        text="Elenca il nome d'arte degli artisti che non sono italiani (paese diverso da IT)."
+        hints={['Il paese si scrive con due lettere maiuscole tra apici.', 'L\'operatore del «diverso» è <>.']}
+        solution={`SELECT nome_arte FROM artista WHERE paese <> 'IT';`} />
+    ),
+    note: ['Risultato atteso: due artisti. Chi scrive NOT paese = \'IT\' ottiene lo stesso risultato.', 'Un esercizio breve per prendere confidenza con l\'editor.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2: album tra due anni',
+    contenuto: () => (
+      <SqlExercise n={2} id="s06-e2" db="suonami"
+        text="Titolo e anno degli EP e dei singoli usciti tra il 2020 e il 2023 inclusi, in ordine di anno e, a parità, di titolo."
+        hints={['Il tipo può essere EP oppure singolo: IN risolve.', 'ORDER BY anno, titolo.']}
+        solution={`SELECT titolo, anno FROM album
+WHERE anno BETWEEN 2020 AND 2023 AND tipo IN ('EP', 'singolo')
+ORDER BY anno, titolo;`} />
+    ),
+    note: ['Quattro righe. L\'ordinamento conta: il confronto lo verifica perché la soluzione contiene un ORDER BY.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3: titoli con una parola',
+    contenuto: () => (
+      <SqlExercise n={3} id="s06-e3" db="suonami"
+        text="Elenca i titoli dei brani che contengono la sequenza «mare» in qualsiasi posizione, scritta con qualunque combinazione di maiuscole."
+        hints={['Il carattere jolly è %. Va prima e dopo la parola.']}
+        solution={`SELECT titolo FROM brano WHERE titolo LIKE '%mare%';`} />
+    ),
+    note: ['Risultato atteso: Mareggio e Mareggiata. Mareggio comincia con la maiuscola, e LIKE in SQLite non ci fa caso.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4: chi ha lasciato un gruppo',
+    contenuto: () => (
+      <SqlExercise n={4} id="s06-e4" db="suonami"
+        text="Dalla tabella membro, mostra id_solista, id_gruppo, dal e al per chi ha lasciato il gruppo (anno di uscita presente)."
+        hints={['L\'anno di uscita è NULL per chi è ancora nel gruppo.', 'Il contrario di IS NULL è IS NOT NULL.']}
+        solution={`SELECT id_solista, id_gruppo, dal, al FROM membro WHERE al IS NOT NULL;`} />
+    ),
+    note: ['Risultato atteso: due righe, un batterista che ha lasciato nel 2019 e uno nel 2018.', 'Chi scrive al <> NULL ottiene zero righe: è l\'errore del confronto con NULL.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 5: i tre brani più brevi',
+    contenuto: () => (
+      <SqlExercise n={5} id="s06-e5" db="suonami"
+        text="Titolo e durata dei tre brani più brevi, dal più corto."
+        hints={['ORDER BY sulla durata, crescente.', 'LIMIT 3 va in fondo alla query.']}
+        solution={`SELECT titolo, durata_sec FROM brano ORDER BY durata_sec LIMIT 3;`} />
+    ),
+    note: ['Brina, Clessidra e Stelle cadenti. Se si dimentica ORDER BY, LIMIT restituisce tre brani qualsiasi.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 6: gli anni, una volta sola',
+    contenuto: () => (
+      <SqlExercise n={6} id="s06-e6" db="suonami"
+        text="Elenca gli anni in cui è uscito almeno un album, senza ripetizioni, dal più recente."
+        hints={['DISTINCT subito dopo SELECT.']}
+        solution={`SELECT DISTINCT anno FROM album ORDER BY anno DESC;`} />
+    ),
+    note: ['Tredici righe. Un errore frequente è scrivere DISTINCT dopo la virgola, come se fosse una colonna.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 7: durate in minuti',
+    contenuto: () => (
+      <SqlExercise n={7} id="s06-e7" db="suonami"
+        text="Per i brani più lunghi di quattro minuti mostra titolo e durata in minuti con un decimale (usa round e dividi per 60.0)."
+        hints={['Quattro minuti sono 240 secondi.', 'round(valore, 1) arrotonda a una cifra decimale.']}
+        solution={`SELECT titolo, round(durata_sec / 60.0, 1) AS minuti FROM brano WHERE durata_sec > 240;`} />
+    ),
+    note: ['Otto righe. Chi divide per 60 senza il punto decimale ottiene minuti interi: il confronto lo segnala come diverso.'] },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>FROM sceglie la tabella, WHERE le righe, SELECT le colonne, ORDER BY e LIMIT la forma del risultato.</li>
+          <li>Con NULL si usa IS NULL; con i testi, LIKE e i suoi jolly.</li>
+          <li>DISTINCT toglie i duplicati e le espressioni calcolano nel risultato, senza toccare i dati.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz del modulo.</p><ActivityBadge href="../quiz/quiz.html?modulo=6" stesso label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">Selezione e proiezione.</p><ActivityBadge href={LINK.dbms.modulo(12)} label="DBMS 12" icon="📘" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Collegare più tabelle.</p><ActivityBadge href="../modulo-07-join/slide.html" stesso label="Modulo S07" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['WHERE e SELECT sono la selezione σ e la proiezione π dell\'algebra relazionale, vista nel modulo 12 della dispensa di basi di dati.'] },
+];
+
+Deck.mount(slides, { modulo: 'S06', nome: 'Interrogazioni su una tabella', sottotitolo: 'SELECT, WHERE, ORDER BY', corso: 'sql', indice: '../index.html' });
+
+</script>
+</body>
+</html>

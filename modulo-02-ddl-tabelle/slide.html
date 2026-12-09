@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S02 · DDL: creare tabelle · Dispensa SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315120f'/%3E%3Cellipse cx='16' cy='9' rx='9' ry='4' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3Cpath d='M7 9v14c0 2.2 4 4 9 4s9-1.8 9-4V9' fill='none' stroke='%23d9a441' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>/* modalità revisione: solo in locale, vedi scripts/revisione.js */ (function () { if (location.protocol !== 'file:') return; var s = document.createElement('script'); s.src = '../scripts/revisione.js'; document.head.appendChild(s); })();</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="../assets/link.js"></script>
+<script src="../assets/deck.js"></script>
+<script src="../assets/db/suonami.js"></script>
+<script src="../assets/sqlrunner.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { Box, Chip, Grid, Card, Table, ActivityBadge, Dict,
+        SqlRunner, SqlExercise, MySQLDiff } = UI;
+
+const slides = [
+  { copertina: true, sezione: 'Apertura', titolo: 'DDL: creare tabelle',
+    sottotitolo: 'CREATE TABLE, i tipi di dato di SQLite, NOT NULL, DEFAULT e le chiavi primarie.',
+    note: ['In questa lezione si scrive il primo DDL: le istruzioni che creano la struttura delle tabelle.',
+           'Si parte da due tabelle semplici di Suonami, genere e artista, e si aggiungono una colonna alla volta i pezzi che servono. I vincoli più complessi, come UNIQUE e le chiavi esterne, arrivano nella lezione successiva.'] },
+
+  { sezione: 'CREATE TABLE', titolo: 'Anatomia di un CREATE TABLE',
+    contenuto: () => (
+      <div className="stack">
+        <pre className="out big">{`CREATE TABLE nome_tabella (
+  nome_colonna  TIPO  vincoli,
+  nome_colonna  TIPO  vincoli,
+  ...
+);`}</pre>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Nome</h3><p className="small">Si usano nomi al singolare, in minuscolo, con il trattino basso: <span className="mono">data_nascita</span>.</p></Card>
+          <Card tone="info"><h3>Tipo</h3><p className="small">Dice che genere di valori contiene la colonna: numeri, testi, date.</p></Card>
+          <Card tone="success"><h3>Vincoli</h3><p className="small">Regole facoltative: valore obbligatorio, valore predefinito, chiave primaria.</p></Card>
+        </Grid>
+      </div>
+    ),
+    note: ['La forma è sempre la stessa: il nome della tabella e, tra parentesi tonde, un elenco di colonne separate da virgole. Ogni colonna ha nome, tipo ed eventuali vincoli.',
+           'Attenzione alla virgola: va dopo ogni colonna tranne l\'ultima. È l\'errore più frequente.'] },
+
+  { sezione: 'CREATE TABLE', titolo: 'La prima tabella: genere',
+    contenuto: () => (
+      <SqlRunner id="s02-genere" title="CREATE TABLE genere" db="vuoto" showSchema
+        sql={`CREATE TABLE genere (
+  nome          TEXT PRIMARY KEY,
+  descrizione   TEXT,
+  genere_padre  TEXT
+);
+INSERT INTO genere VALUES ('Rock', 'Chitarre elettriche, basso e batteria', NULL);
+SELECT * FROM genere;`} />
+    ),
+    note: ['Il database è vuoto: la tabella nasce con la prima istruzione. Il pannello Schema a lato mostra la nuova tabella appena si preme Esegui.',
+           'La colonna nome è la chiave primaria. Le altre due ammettono il NULL: un genere può non avere descrizione e può non avere un genere padre.',
+           'La riga inserita serve solo a verificare che la tabella funzioni: l\'INSERT si studia nella lezione S05.'] },
+
+  { sezione: 'Tipi di dato', titolo: 'I tipi di SQLite: affinità',
+    contenuto: () => (
+      <div className="stack">
+        <Table head={['Affinità', 'Si assegna se il tipo dichiarato contiene', 'Esempi']} rows={[
+          ['INTEGER', 'INT', 'INTEGER, INT, BIGINT'],
+          ['TEXT', 'CHAR, CLOB, TEXT', 'TEXT, VARCHAR(40)'],
+          ['REAL', 'REAL, FLOA, DOUB', 'REAL, FLOAT, DOUBLE'],
+          ['BLOB', 'BLOB, oppure nessun tipo', 'BLOB'],
+          ['NUMERIC', 'qualsiasi altra cosa', 'NUMERIC, DECIMAL, DATE, BOOLEAN'],
+        ]} />
+        <Box type="info" title="Cinque classi di valori">
+          In una colonna finisce un valore NULL, intero, reale, testo oppure blob. Il tipo dichiarato dà solo un'indicazione, detta affinità.
+        </Box>
+      </div>
+    ),
+    note: ['SQLite non ha un tipo per ogni parola: guarda il nome scritto nella dichiarazione e lo riporta a una delle cinque affinità.',
+           'Per questo VARCHAR(40) è accettato, ma la lunghezza viene ignorata. E DATE o BOOLEAN diventano NUMERIC: non esistono tipi date o booleani veri.',
+           'Nel corso si usano solo INTEGER, REAL e TEXT: bastano per tutto il caso di studio.'] },
+
+  { sezione: 'Tipi di dato', titolo: 'Tipizzazione dinamica in pratica',
+    contenuto: () => (
+      <SqlRunner id="s02-tipi" title="il tipo lo decide il valore" db="vuoto"
+        sql={`CREATE TABLE prova (a INTEGER, b TEXT);
+INSERT INTO prova VALUES ('42', 7);
+INSERT INTO prova VALUES ('abc', 'x');
+SELECT a, typeof(a) AS tipo_a, b, typeof(b) AS tipo_b FROM prova;`} />
+    ),
+    note: ['Il testo «42» in una colonna INTEGER viene convertito in intero 42. Il numero 7 in una colonna TEXT diventa il testo «7».',
+           'Il testo «abc» non si può convertire, e SQLite lo conserva così com\'è: nessun errore. La funzione typeof mostra cosa c\'è davvero dentro.',
+           'Conclusione: in SQLite i controlli sul tipo sono deboli. Per questo i vincoli CHECK della lezione S03 servono ancora di più.'] },
+
+  { sezione: 'Tipi di dato', titolo: 'Tipi rigidi con STRICT',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s02-strict" title="tabella STRICT" db="vuoto"
+          sql={`CREATE TABLE rigida (a INTEGER, b TEXT) STRICT;
+INSERT INTO rigida VALUES (42, 'ok');
+INSERT INTO rigida VALUES ('abc', 'x');`} />
+        <p className="small muted">Dalla versione 3.37 una tabella STRICT rifiuta i valori del tipo sbagliato: il messaggio dice che un testo non può stare in una colonna intera. In questa dispensa si usano le tabelle normali, come nei file SQL del caso di studio.</p>
+      </div>
+    ),
+    note: ['La parola STRICT dopo la parentesi chiusa cambia il comportamento: i tipi diventano obbligatori, come in MySQL.',
+           'Nel corso non la usiamo perché le tracce d\'esame e la maggior parte del materiale si aspetta il comportamento classico di SQLite.'] },
+
+  { sezione: 'Tipi di dato', titolo: 'In MySQL i tipi sono rigidi',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`CREATE TABLE prova (a INTEGER, b TEXT);
+INSERT INTO prova VALUES ('abc', 7);
+-- accettato: 'abc' resta testo dentro a`}
+        mysql={`CREATE TABLE prova (a INT, b VARCHAR(20));
+INSERT INTO prova VALUES ('abc', 7);
+-- errore: Incorrect integer value: 'abc'`}
+        note="In MySQL ogni colonna ha un tipo preciso e il testo ha una lunghezza massima: VARCHAR(20). I valori che non ci stanno vengono rifiutati." />
+    ),
+    note: ['Primo riquadro di differenze della lezione. In MySQL il tipo della colonna è un vincolo vero: un testo in una colonna intera è un errore.',
+           'In MySQL il testo breve si dichiara con VARCHAR e una lunghezza; per il testo lungo c\'è TEXT. Numeri interi INT, decimali DECIMAL, date DATE e DATETIME.'] },
+
+  { sezione: 'Vincoli di colonna', titolo: 'NOT NULL e DEFAULT',
+    contenuto: () => (
+      <SqlRunner id="s02-artista" title="CREATE TABLE artista" db="vuoto" showSchema
+        sql={`CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY,
+  nome_arte   TEXT NOT NULL,
+  paese       TEXT NOT NULL DEFAULT 'IT'
+);
+INSERT INTO artista (nome_arte) VALUES ('Lara Vento');
+SELECT * FROM artista;`} />
+    ),
+    note: ['NOT NULL vuol dire che la colonna deve sempre avere un valore. DEFAULT dice quale valore usare quando l\'INSERT non lo indica: qui il paese è IT.',
+           'Provare a cambiare l\'INSERT: scrivere NULL al posto del nome d\'arte e leggere l\'errore. Poi togliere NOT NULL dalla colonna e vedere cosa cambia.',
+           'Regola pratica: una colonna è NOT NULL a meno che nello schema E/R l\'attributo sia opzionale (0,1).'] },
+
+  { sezione: 'Vincoli di colonna', titolo: 'PRIMARY KEY: INTEGER PRIMARY KEY e AUTOINCREMENT',
+    contenuto: () => (
+      <SqlRunner id="s02-pk" title="rowid e AUTOINCREMENT" db="vuoto"
+        sql={`CREATE TABLE senza (id INTEGER PRIMARY KEY, x TEXT);
+CREATE TABLE con (id INTEGER PRIMARY KEY AUTOINCREMENT, x TEXT);
+INSERT INTO senza (x) VALUES ('a'), ('b'), ('c');
+INSERT INTO con (x) VALUES ('a'), ('b'), ('c');
+DELETE FROM senza WHERE id = 3;
+DELETE FROM con WHERE id = 3;
+INSERT INTO senza (x) VALUES ('nuovo');
+INSERT INTO con (x) VALUES ('nuovo');
+SELECT 'senza' AS tabella, id FROM senza WHERE x = 'nuovo'
+UNION ALL
+SELECT 'con', id FROM con WHERE x = 'nuovo';`} />
+    ),
+    note: ['Una colonna INTEGER PRIMARY KEY è già automatica: coincide con il rowid interno e prende il valore successivo al massimo presente. Non serve scrivere altro.',
+           'Con AUTOINCREMENT il numero non viene mai riusato, nemmeno dopo una cancellazione. Il risultato mostra la differenza: senza riusa il 3, con passa al 4.',
+           'AUTOINCREMENT è più lento e serve solo se un identificatore riutilizzato sarebbe un problema. Nel caso Suonami non lo usiamo.'] },
+
+  { sezione: 'Vincoli di colonna', titolo: 'Chiavi automatiche in MySQL',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`CREATE TABLE genere (
+  nome          TEXT PRIMARY KEY,
+  genere_padre  TEXT
+);
+CREATE TABLE artista (
+  id_artista  INTEGER PRIMARY KEY
+);`}
+        mysql={`CREATE TABLE genere (
+  nome          VARCHAR(40) PRIMARY KEY,
+  genere_padre  VARCHAR(40)
+);
+CREATE TABLE artista (
+  id_artista  INT AUTO_INCREMENT PRIMARY KEY
+);`}
+        note="In MySQL la chiave numerica automatica si dichiara con AUTO_INCREMENT. Una chiave di testo richiede la lunghezza, e anche le colonne che la referenziano." />
+    ),
+    note: ['In MySQL non c\'è il rowid: il numero progressivo si chiede in modo esplicito con AUTO_INCREMENT.',
+           'Una chiave primaria testuale, come il nome del genere, non può essere TEXT senza lunghezza: serve VARCHAR(n). Lo stesso vale per le colonne che puntano a essa, come genere_padre.'] },
+
+  { sezione: 'Date e booleani', titolo: 'Le date sono testi',
+    contenuto: () => (
+      <div className="stack">
+        <SqlRunner id="s02-date" title="date in formato ISO" db="suonami"
+          sql={`SELECT username, data_iscrizione
+FROM utente
+WHERE data_iscrizione >= '2026-01-01'
+ORDER BY data_iscrizione;
+SELECT date('2026-03-15', '+1 month') AS tra_un_mese;`} />
+        <p className="small muted">Formato <span className="mono">AAAA-MM-GG</span> (anno, mese, giorno), oppure <span className="mono">AAAA-MM-GG hh:mm:ss</span> con l'ora. Scritte così, ordine alfabetico e ordine cronologico coincidono.</p>
+      </div>
+    ),
+    note: ['SQLite non ha un tipo data: si usa TEXT con il formato ISO. Il confronto tra stringhe funziona perché l\'anno viene per primo.',
+           'Funzioni come date() e strftime() lavorano su questi testi; si vedranno nella lezione sulle funzioni. Un formato diverso, per esempio 15/03/2026, romperebbe l\'ordine e le funzioni.'] },
+
+  { sezione: 'Date e booleani', titolo: 'Date in MySQL',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`data_nascita     TEXT NOT NULL,
+ultimo_ascolto   TEXT NOT NULL,
+
+SELECT strftime('%Y', data_nascita)
+FROM utente;`}
+        mysql={`data_nascita     DATE NOT NULL,
+ultimo_ascolto   DATETIME NOT NULL,
+
+SELECT YEAR(data_nascita)
+FROM utente;`}
+        note="MySQL ha i tipi DATE e DATETIME e funzioni dedicate: YEAR, DATE_FORMAT, CURDATE. Il formato ISO si scrive uguale." />
+    ),
+    note: ['In MySQL la data è un tipo vero, con controlli sul calendario: il 31 febbraio viene rifiutato. In SQLite no.',
+           'Per estrarre una parte della data SQLite usa strftime, MySQL usa YEAR, MONTH, DATE_FORMAT.'] },
+
+  { sezione: 'Date e booleani', titolo: 'I booleani sono 0 e 1',
+    contenuto: () => (
+      <SqlRunner id="s02-bool" title="esplicito vale 0 oppure 1" db="suonami"
+        sql={`SELECT titolo, esplicito
+FROM brano
+WHERE esplicito = 1;
+SELECT true AS vero, false AS falso;`} />
+    ),
+    note: ['SQLite non ha un tipo booleano: si usa un intero che vale 0 o 1. Le parole true e false esistono come sinonimi di 1 e 0.',
+           'Nel DDL del caso la colonna esplicito ha anche un CHECK che accetta solo 0 e 1: lo vedremo nella lezione successiva.'] },
+
+  { sezione: 'Date e booleani', titolo: 'Booleani in MySQL',
+    contenuto: () => (
+      <MySQLDiff
+        sqlite={`esplicito INTEGER NOT NULL DEFAULT 0
+  CHECK (esplicito IN (0, 1))`}
+        mysql={`esplicito BOOLEAN NOT NULL DEFAULT FALSE`}
+        note="In MySQL BOOLEAN è un sinonimo di TINYINT(1): vale 0 oppure 1, ma accetta anche altri numeri piccoli." />
+    ),
+    note: ['MySQL ha la parola BOOLEAN, ma dietro c\'è un intero piccolo. Per questo molti schemi aggiungono comunque un CHECK.'] },
+
+  { sezione: 'Documentare', titolo: 'Il dizionario dei dati',
+    contenuto: () => (
+      <div className="stack">
+        <Dict rows={[
+          { name: 'id_utente', type: 'INTEGER', description: 'Numero progressivo dell\'utente', constraints: 'chiave primaria' },
+          { name: 'username', type: 'TEXT', description: 'Nome pubblico scelto all\'iscrizione', constraints: 'obbligatorio' },
+          { name: 'email', type: 'TEXT', description: 'Indirizzo email dell\'utente', constraints: 'obbligatorio' },
+          { name: 'data_nascita', type: 'TEXT', description: 'Data di nascita, formato AAAA-MM-GG', constraints: 'obbligatorio' },
+          { name: 'data_iscrizione', type: 'TEXT', description: 'Giorno dell\'iscrizione, formato AAAA-MM-GG', constraints: 'obbligatorio' },
+          { name: 'piano', type: 'TEXT', description: 'Abbonamento: free, premium o studenti', constraints: 'obbligatorio, predefinito free' },
+        ]} />
+        <p className="small muted">Il dizionario dice, per ogni colonna, che cosa contiene. Dal dizionario al CREATE TABLE il passo è breve: è l'esercizio che segue.</p>
+      </div>
+    ),
+    note: ['Il dizionario dei dati è il documento che accompagna uno schema: per ogni colonna nome, tipo, significato e regole. All\'esame lo si scrive spesso insieme allo schema logico.',
+           'La tabella dell\'esercizio 1 è questa: ogni riga del dizionario diventa una riga del CREATE TABLE.'] },
+
+  { sezione: 'Il catalogo', titolo: 'Dove SQLite ricorda le tabelle',
+    contenuto: () => (
+      <SqlRunner id="s02-catalogo" title="sqlite_master e table_info" db="suonami" maxRows={8}
+        sql={`SELECT type, name
+FROM sqlite_master
+ORDER BY type, name;
+PRAGMA table_info(brano);`} />
+    ),
+    note: ['sqlite_master è una tabella di sistema: contiene una riga per ogni tabella, indice, vista e trigger del database. Si interroga come tutte le altre.',
+           'PRAGMA table_info mostra le colonne di una tabella, con tipo, NOT NULL, valore predefinito e posizione nella chiave primaria. Si userà per controllare il proprio DDL.'] },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 1: Dal dizionario al CREATE TABLE',
+    contenuto: () => (
+      <SqlExercise n={1} id="s02-es1" db="vuoto" maxRows={5}
+        text="Crea la tabella utente: id_utente (intero, chiave primaria); username, email, data_nascita e data_iscrizione (testo, obbligatori); piano (testo obbligatorio, 'free' se non indicato)."
+        hints={['Per la chiave primaria numerica basta INTEGER PRIMARY KEY, senza NOT NULL.', 'Il valore predefinito si scrive con DEFAULT \'free\'.']}
+        solution={`CREATE TABLE utente (
+  id_utente        INTEGER PRIMARY KEY,
+  username         TEXT NOT NULL,
+  email            TEXT NOT NULL,
+  data_nascita     TEXT NOT NULL,
+  data_iscrizione  TEXT NOT NULL,
+  piano            TEXT NOT NULL DEFAULT 'free'
+);`} />
+    ),
+    note: 'L\'esecutore confronta la struttura creata con quella attesa: nomi, tipi, NOT NULL e chiave primaria. UNIQUE e CHECK per ora non si scrivono: arrivano nella lezione successiva.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 2: Correggere un CREATE TABLE',
+    contenuto: () => (
+      <SqlExercise n={2} id="s02-es2" db="vuoto" maxRows={5}
+        text="Lo script ha tre errori. Esegui, leggi il messaggio, correggi uno alla volta finché la tabella playlist viene creata."
+        hints={['Controlla le virgole tra una colonna e la successiva e le parentesi: ogni parentesi aperta va chiusa.', 'Una parola chiave è scritta male.']}
+        sql={`CREATE TABLE playlist (
+  id_playlist     INTEGER PRIMARY KEY
+  nome            TEXT NOT NULL,
+  pubblica        INTEGER NOT NULL DEFAULT 1,
+  data_creazione  TEXT NOT NUL,
+  id_utente       INTEGER NOT NULL
+;`}
+        solution={`CREATE TABLE playlist (
+  id_playlist     INTEGER PRIMARY KEY,
+  nome            TEXT NOT NULL,
+  pubblica        INTEGER NOT NULL DEFAULT 1,
+  data_creazione  TEXT NOT NULL,
+  id_utente       INTEGER NOT NULL
+);`} />
+    ),
+    note: 'Gli errori sono tre: la virgola mancante dopo PRIMARY KEY, NOT NUL senza la L e la parentesi finale che manca. SQLite li segnala uno alla volta: questo insegna a leggere i messaggi.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 3: Scegliere i tipi',
+    contenuto: () => (
+      <SqlExercise n={3} id="s02-es3" db="vuoto" maxRows={5}
+        text="Crea la tabella album: id_album (chiave primaria intera), titolo (testo obbligatorio), anno (intero obbligatorio), tipo (testo obbligatorio, 'album' se non indicato) e id_artista (intero obbligatorio)."
+        hints={['L\'anno è un numero: INTEGER.', 'La colonna id_artista è un semplice intero per ora: la chiave esterna si aggiunge nella lezione successiva.']}
+        solution={`CREATE TABLE album (
+  id_album    INTEGER PRIMARY KEY,
+  titolo      TEXT NOT NULL,
+  anno        INTEGER NOT NULL,
+  tipo        TEXT NOT NULL DEFAULT 'album',
+  id_artista  INTEGER NOT NULL
+);`} />
+    ),
+    note: 'Qui conta la scelta dei tipi: anno e id_artista sono interi, tipo e titolo testi. Se lo studente scrive VARCHAR(40) per il titolo la struttura risulta uguale, perché l\'affinità è la stessa: è una buona occasione per ripetere la regola.' },
+
+  { sezione: 'Esercizi', titolo: 'Esercizio 4: Interrogare il catalogo',
+    contenuto: () => (
+      <SqlExercise n={4} id="s02-es4" db="suonami" maxRows={6}
+        text="Elenca il nome e il tipo di ogni colonna della tabella brano, usando la tabella di sistema pragma_table_info."
+        hints={['pragma_table_info si usa come una tabella: FROM pragma_table_info(\'brano\').', 'Le colonne che servono si chiamano name e type.']}
+        solution={`SELECT name, type FROM pragma_table_info('brano');`} />
+    ),
+    note: 'Dallo studente ci si aspetta SELECT name, type FROM pragma_table_info(\'brano\'). È la prima volta che si interroga una funzione che restituisce una tabella: il risultato coincide con ciò che mostrava PRAGMA table_info, ma limitato a due colonne.' },
+
+  { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
+    contenuto: () => (
+      <div className="stack-lg">
+        <ul>
+          <li>CREATE TABLE elenca le colonne con nome, tipo e vincoli, separate da virgole.</li>
+          <li>SQLite sceglie il tipo dal valore: i tipi dichiarati sono solo un'affinità.</li>
+          <li>Date come testo ISO, booleani come 0 e 1, chiave automatica con INTEGER PRIMARY KEY.</li>
+        </ul>
+        <Grid cols={3} stretch>
+          <Card tone="accent"><h3>Quiz</h3><p className="small">Il quiz della lezione.</p><ActivityBadge href="../quiz/quiz.html?modulo=2" label="Vai al quiz" icon="✅" /></Card>
+          <Card tone="info"><h3>Dispensa DBMS</h3><p className="small">Tipi di dato e DDL.</p><ActivityBadge href={LINK.dbms.modulo(13)} label="Modulo 13" icon="📚" /></Card>
+          <Card tone="success"><h3>Avanti</h3><p className="small">Vincoli e modifiche.</p><ActivityBadge href="../modulo-03-ddl-vincoli/slide.html" stesso label="Lezione S03" icon="➡️" /></Card>
+        </Grid>
+      </div>
+    ),
+    note: 'Tre punti da ricordare. Poi quiz, la parte di teoria nella dispensa DBMS e la lezione successiva: vincoli UNIQUE, CHECK, chiavi esterne e modifiche alle tabelle.' },
+];
+
+Deck.mount(slides, { modulo: 'S02', nome: 'DDL: creare tabelle', sottotitolo: 'Tipi di dato, NOT NULL, DEFAULT e chiavi primarie', corso: 'sql', indice: '../index.html' });
+</script>
+</body>
+</html>
