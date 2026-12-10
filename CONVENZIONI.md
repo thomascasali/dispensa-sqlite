@@ -9,7 +9,7 @@ I componenti comuni sono descritti in `../dbms/CONVENZIONI.md`; qui sotto ciò c
 - Head: copiare quello di `modello/slide.html`. Ordine degli script: `link.js`, `deck.js`, `er.js` e `caso.js` (solo se la
   lezione disegna E/R o schemi logici), `db/<nome>.js` dei database usati, poi **`sqlrunner.js` per ultimo**
   (`deck.js` ridefinisce `window.UI`: se `sqlrunner.js` viene prima, i suoi componenti spariscono).
-- Riga di revisione subito dopo la favicon (vedi il modello). Script inline `type="text/babel"` con JSX.
+- Favicon e meta `og:*` li inietta `assets/link.js`. Riga di revisione subito dopo il titolo (vedi il modello). Script inline `type="text/babel"` con JSX.
 - `Deck.mount(slides, {modulo, nome, sottotitolo, indice, corso: 'sql', prefisso})`. Slide = `{sezione, titolo,
   contenuto: () => <jsx/>, note: stringa|array, copertina?, senzaTitolo?}`. Le note sono obbligatorie su ogni slide.
 - Pagine singole (laboratorio, esercizi): `Deck.imposta({corso: 'sql'})` prima di `UI.salva`; `UI.Pagina` e `UI.render`.

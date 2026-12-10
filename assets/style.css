@@ -17,13 +17,15 @@
   --text-muted: #b0a28b;
   --accent: #d9a441;            /* ambra: titoli, evidenza */
   --accent-alt: #f0c169;
-  --info: #4e93b8;   --info-t: #78b8da;
+  /* Blu DBcampus (docs/brand/definitivo/tokens.md, scuro): #8db8ff su --bg / --bg-card / --bg-light = 9.27 / 8.60 / 7.71:1.
+     --info-t è uguale a --info (già testo). Come riempimento con --on-accent #15120f: 9.27:1. */
+  --info: #8db8ff;   --info-t: #8db8ff;
   --success: #6fae5c; --success-t: #8ccb78;
-  --danger: #e0563a;  --danger-t: #f58468;
+  --danger: #e0563a;  --danger-t: #f0906a;  /* terracotta DBcampus chiaro: 7.91 / 7.33 / 6.58:1 su --bg / --bg-card / --bg-light */
   --warn: #d9a441;    --warn-t: #e8b85a;
   --purple: #a879c4;  --purple-t: #c8a0e2;
   --on-accent: #15120f;         /* testo su riempimenti accent/info/success/warn */
-  --focus: #78b8da;
+  --focus: #8db8ff;               /* 9.27 / 8.60 / 7.71:1 su --bg / --bg-card / --bg-light (>= 3:1 richiesto per l'anello) */
 
   /* Alias per scripts/revisione.js (skill KB), che legge questi nomi con valori di ripiego. */
   --panel: var(--bg-card); --panel-2: var(--bg-light); --accent-2: var(--accent-alt);
@@ -31,7 +33,7 @@
 
   /* Token del diagramma E/R (solo combinazioni di token esistenti, nessun colore nuovo).
      Contrasti misurati (WCAG) su --bg-card #1e1a15, che è il riempimento delle figure:
-     entità --info-t 7.96:1 · relazione --accent 7.69:1 · attributo --text-dim 10.46:1
+     entità --info-t 8.60:1 · relazione --accent 7.69:1 · attributo --text-dim 10.46:1
      identificatore --text 14.98:1 · generalizzazione --purple-t 7.89:1. Tutti sopra 3:1 come linee
      e sopra 4.5:1 come testo. */
   --er-entita: var(--info-t);
@@ -451,3 +453,18 @@ input[type=range] { width: 100%; min-height: 44px; accent-color: var(--accent); 
   .btn-group { gap: 6px; }
 }
 @media (min-width: 901px) { .hide-desktop { display: none !important; } }
+
+/* ------------------------------------------------------------ marchio DBcampus («parte di», sobrio)
+   Il tema è scuro: si usa sempre mark-dark.svg. Colori: solo token (testo --text-dim 10.46:1 su --bg-card; hover --text). */
+.parte-di { display: inline-flex; align-items: center; gap: .5em; color: var(--text-dim); text-decoration: none; font-size: var(--fs-sm); line-height: 1; min-height: 44px; padding: 0 .3em; border-radius: 6px; }
+.parte-di img { width: 20px; height: 20px; flex: 0 0 auto; display: block; }
+.parte-di b { font-weight: 700; color: var(--text); }
+.parte-di:hover { color: var(--text); }
+.parte-di:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.parte-di.in-topbar { min-width: 44px; justify-content: center; padding: 0; }
+.parte-di.in-cover { margin-top: .6rem; font-size: var(--fs-sm); }
+.parte-di.in-cover img { width: 24px; height: 24px; }
+.hero > .parte-di { display: flex; width: fit-content; margin: 0 0 8px -.3em; }
+@media (max-width: 520px) { .parte-di.in-topbar { display: none; } }
+/* In stampa un simbolo a colori su fondo bianco diventa una macchia: si nasconde, resta il testo. */
+@media print { .parte-di img { display: none; } }

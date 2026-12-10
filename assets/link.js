@@ -64,5 +64,32 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { LINK.setLinks(); });
     else LINK.setLinks();
   }
+  /* ---- Marchio DBcampus: favicon, apple-touch-icon e meta Open Graph iniettati in <head> da qui.
+     Così le pagine non ripetono le righe e il percorso di assets/brand/ si calcola da dove sta questo script
+     (funziona anche da file://). LINK.brand = cartella dei file del marchio (URL assoluto, con / finale). */
+  var AQUI = document.currentScript && document.currentScript.src;
+  LINK.brand = AQUI ? AQUI.replace(/[^\/]*(\?.*)?$/, '') + 'brand/' : 'assets/brand/';
+  LINK.marchio = { nome: 'DBcampus', url: SCHEMIO };
+  function aggiungi(tag, attr) {
+    var el = document.createElement(tag);
+    for (var k in attr) el.setAttribute(k, attr[k]);
+    document.head.appendChild(el);
+  }
+  if (typeof document !== 'undefined' && document.head) {
+    var vecchie = document.head.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]');
+    for (var j = 0; j < vecchie.length; j++) vecchie[j].parentNode.removeChild(vecchie[j]);
+    aggiungi('link', { rel: 'icon', type: 'image/svg+xml', href: LINK.brand + 'favicon.svg' });
+    aggiungi('link', { rel: 'icon', sizes: 'any', href: LINK.brand + 'favicon.ico' });
+    aggiungi('link', { rel: 'apple-touch-icon', href: LINK.brand + 'apple-touch-icon.png' });
+    // Open Graph: i crawler non eseguono JS, quindi le due home li hanno anche scritti nell'HTML (qui non si duplicano).
+    var og = function (p, c) { if (!document.head.querySelector('meta[property="' + p + '"]')) aggiungi('meta', { property: p, content: c }); };
+    og('og:type', 'website');
+    og('og:site_name', 'DBcampus');
+    og('og:title', document.title || 'DBcampus');
+    og('og:image', LINK.brand + 'og-image.png');
+    og('og:image:width', '1200'); og('og:image:height', '630');
+    og('og:image:alt', 'DBcampus: dal diagramma E/R al database');
+    if (!document.head.querySelector('meta[name="twitter:card"]')) aggiungi('meta', { name: 'twitter:card', content: 'summary_large_image' });
+  }
   window.LINK = LINK;
 })();

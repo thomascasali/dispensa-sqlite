@@ -34,6 +34,15 @@
   'use strict';
   var React = window.React, ReactDOM = window.ReactDOM;
   var h = React.createElement;
+  // Marchio DBcampus: percorso di assets/brand/ da link.js (o, in mancanza, da dove sta questo script).
+  var BRAND = (window.LINK && window.LINK.brand) || ((document.currentScript && document.currentScript.src || '').replace(/[^\/]*(\?.*)?$/, '') + 'brand/');
+  var DBCAMPUS = (window.LINK && window.LINK.schemio && window.LINK.schemio.home) || 'https://dbcampus.com/';
+  function ParteDi(p) {   // «parte di DBcampus»: simbolo (variante scura, il tema è scuro) + testo, link al sito
+    return h('a', { className: 'parte-di' + (p && p.className ? ' ' + p.className : ''), href: DBCAMPUS, target: '_blank', rel: 'noopener',
+        title: 'DBcampus: editor E/R, schema logico e SQL', 'aria-label': (p && p.solo) ? 'Parte di DBcampus' : undefined },
+      h('img', { src: BRAND + 'mark-dark.svg', alt: '', width: 20, height: 20 }),
+      (p && p.solo) ? null : h('span', null, 'Parte di ', h('b', null, 'DBcampus')));
+  }
   var useState = React.useState, useEffect = React.useEffect, useRef = React.useRef, useLayoutEffect = React.useLayoutEffect;
 
   /* ------------------------------------------------------------- utilità */
@@ -550,6 +559,7 @@
         opts.modulo !== undefined && opts.modulo !== '' ? h('div', { className: 'num' }, 'Modulo ' + opts.modulo) : null,
         h('h1', null, s.titolo || opts.nome),
         (s.sottotitolo || opts.sottotitolo) ? h('p', { className: 'lead' }, s.sottotitolo || opts.sottotitolo) : null,
+        h(ParteDi, { className: 'in-cover' }),
         s.contenuto ? h(CorpoSlide, { fn: s.contenuto }) : null);
     } else {
       contenuto = h(React.Fragment, null,
@@ -567,6 +577,7 @@
           h('span', { className: 'hide-mobile', style: { color: 'var(--border)' }, 'aria-hidden': true }, '|'),
           h('span', { className: 'where', title: dove }, dove)),
         h('div', { className: 'right' },
+          h(ParteDi, { solo: true, className: 'in-topbar' }),
           h('span', { className: 'count counter', 'aria-label': 'Slide ' + (cur + 1) + ' di ' + tot }, (cur + 1) + ' / ' + tot),
           h('div', { className: 'progress', 'aria-hidden': true }, h('div', { style: { width: ((cur + 1) / tot * 100) + '%' } })))),
       h('main', { className: 'stage', ref: stageRef, onClick: onStageClick, onTouchStart: onTouchStart, onTouchEnd: onTouchEnd },
@@ -606,6 +617,6 @@
     h: h, Box: Box, Glow: Glow, Chip: Chip, Grid: Grid, Card: Card, Btn: Btn, Field: Field, Kbd: Kbd, Table: Table,
     Flow: Flow, CompareTwo: CompareTwo, ActivityBadge: ActivityBadge, Steps: Steps, Code: Code,
     Quiz: Quiz, CommandBox: CommandBox, Esercizio: Esercizio, DataTable: DataTable, Dict: Dict, FD: FD, Algebra: Algebra, Traccia: Traccia,
-    Pagina: Pagina, render: render, salva: salva, carica: carica, cls: cls
+    ParteDi: ParteDi, Pagina: Pagina, render: render, salva: salva, carica: carica, cls: cls
   };
 })();
