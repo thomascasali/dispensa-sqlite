@@ -334,13 +334,10 @@
       return { x: best.c[0], y: best.c[1], w: w, h: h };
     }
     var TS = [8, 14, 20, 28, 36, 46, 58, 72];
-    // prima le cardinalità (vicino all'entità), poi i ruoli (sul segmento)
-    var compEsterne = {};
-    (model.entita || []).forEach(function (e) { (idComps(e).rels).forEach(function (r) { compEsterne[r + ':' + e.id] = true; }); });
+    // prima le cardinalità (vicino al rombo, notazione Atzeni), poi i ruoli (sul segmento)
     L.branches.forEach(function (br) {
       var txt = cardTxt(br.min, br.max), w = tw(txt, FS_CARD, true) + 6, h = 18;
-      var ts = TS.map(function (t) { return t + (compEsterne[br.rel + ':' + br.ent] ? 56 : 0); });
-      br.card = piazzaVicino(br.a, br.b, w, h, ts, br.id + '#card', 'card', br.rel);
+      br.card = piazzaVicino(br.b, br.a, w, h, TS, br.id + '#card', 'card', br.rel);
       br.card.text = txt;
     });
     L.branches.forEach(function (br) {
