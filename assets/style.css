@@ -462,9 +462,11 @@ input[type=range] { width: 100%; min-height: 44px; accent-color: var(--accent); 
 .parte-di:hover { color: var(--text); }
 .parte-di:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .parte-di.in-topbar { min-width: 44px; justify-content: center; padding: 0; }
+.page-head .parte-di { margin-left: auto; flex: 0 0 auto; }
+.page-head .parte-di:hover { text-decoration: none; }
 .parte-di.in-cover { margin-top: .6rem; font-size: var(--fs-sm); }
 .parte-di.in-cover img { width: 24px; height: 24px; }
 .hero > .parte-di { display: flex; width: fit-content; margin: 0 0 8px -.3em; }
-@media (max-width: 520px) { .parte-di.in-topbar { display: none; } }
+@media (max-width: 520px) { .parte-di.in-topbar { display: none; } .parte-di.in-page span { display: none; } .parte-di.in-page { min-width: 44px; justify-content: center; padding: 0; } }
 /* In stampa un simbolo a colori su fondo bianco diventa una macchia: si nasconde, resta il testo. */
 @media print { .parte-di img { display: none; } }

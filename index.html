@@ -18,6 +18,7 @@
   body { font-size: 17px; }
   .hero { padding: 40px 0 24px; }
   .hero .eyebrow { margin-bottom: 14px; }
+  .hero .cta { margin-top: 18px; }
   .hero h1 { font-family: var(--f-title); font-weight: 900; font-size: clamp(34px, 6vw, 60px); line-height: 1.08; background: linear-gradient(135deg, var(--accent), var(--accent-alt)); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 14px; }
   .hero p { font-size: clamp(18px, 2.2vw, 22px); color: var(--text-dim); max-width: 46rem; }
   .sezione { margin-top: 40px; }
@@ -53,6 +54,7 @@
     <div class="eyebrow">5ª ITIS Informatica · Informatica</div>
     <h1>SQL con SQLite, nel browser</h1>
     <p>Tredici lezioni dal primo <span class="mono">CREATE TABLE</span> alle query della seconda prova. Ogni esempio si esegue nella pagina, su un database vero: Suonami, una piattaforma di streaming musicale. Non serve installare niente.</p>
+    <div class="row cta"><a class="btn primary" data-link="schemio.home" href="https://dbcampus.com/" target="_blank" rel="noopener">Apri DBcampus, l'editor per disegnare lo schema</a><a class="btn" data-link="dbms.home" href="https://thomascasali.github.io/dispensa-dbms/" target="_blank" rel="noopener">Dispensa di basi di dati</a></div>
     <div class="legenda" aria-label="Legenda dei colori">
       <span style="--c: var(--accent)">Introduzione</span>
       <span style="--c: var(--info)">Definire i dati (DDL)</span>
@@ -113,7 +115,7 @@
       <h2 id="h-altro">Dispensa DBMS e DBcampus</h2>
       <p class="sub">La teoria sta nell'altra dispensa; per disegnare gli schemi c'è un editor online.</p>
       <div class="griglia-card">
-        <a class="scheda concettuale" data-link="dbms.home" href="#"><span class="num">Dispensa DBMS</span><h4>Basi di dati: teoria e progettazione</h4><p>Modello E/R, modello relazionale, normalizzazione, algebra relazionale e seconda prova.</p><span class="vai">Apri la dispensa DBMS →</span></a>
+        <a class="scheda concettuale" data-link="dbms.home" href="https://thomascasali.github.io/dispensa-dbms/"><span class="num">Dispensa DBMS</span><h4>Basi di dati: teoria e progettazione</h4><p>Modello E/R, modello relazionale, normalizzazione, algebra relazionale e seconda prova.</p><span class="vai">Apri la dispensa DBMS →</span></a>
         <a class="scheda concettuale" data-link="schemio.suonami" href="#"><span class="num">DBcampus</span><h4>Editor E/R, schema logico e SQL</h4><p>Apre il progetto Suonami: si modifica lo schema e si esporta il DDL da eseguire qui.</p><span class="vai">Apri l'editor →</span></a>
       </div>
     </section>

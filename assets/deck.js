@@ -39,7 +39,7 @@
   var DBCAMPUS = (window.LINK && window.LINK.schemio && window.LINK.schemio.home) || 'https://dbcampus.com/';
   function ParteDi(p) {   // «parte di DBcampus»: simbolo (variante scura, il tema è scuro) + testo, link al sito
     return h('a', { className: 'parte-di' + (p && p.className ? ' ' + p.className : ''), href: DBCAMPUS, target: '_blank', rel: 'noopener',
-        title: 'DBcampus: editor E/R, schema logico e SQL', 'aria-label': (p && p.solo) ? 'Parte di DBcampus' : undefined },
+        title: 'DBcampus: editor E/R, schema logico e SQL', 'aria-label': 'Parte di DBcampus' },
       h('img', { src: BRAND + 'mark-dark.svg', alt: '', width: 20, height: 20 }),
       (p && p.solo) ? null : h('span', null, 'Parte di ', h('b', null, 'DBcampus')));
   }
@@ -260,7 +260,8 @@
       h('div', { className: cls('page', p.largo && 'wide') },
         h('div', { className: 'page-head' },
           p.indietro ? h('a', { href: p.indietro }, '← ' + (p.indietroEtichetta || 'Indietro')) : null,
-          h('h1', null, p.titolo)),
+          h('h1', null, p.titolo),
+          h(ParteDi, { className: 'in-page' })),
         p.children));
   }
   function render(elemento, selettore) {
