@@ -1,18 +1,18 @@
 /* ==========================================================================
-   link.js — tabella dei link tra dispensa DBMS, dispensa SQL e Schemio.
+   link.js — tabella dei link tra dispensa DBMS, dispensa SQL e DBcampus.
    Un URL si cambia qui e in nessun altro posto. File canonico in dbms/assets/:
    sql/assets/link.js è una copia scritta da scripts/sync-kit.js.
 
    Uso nelle pagine statiche:   <a data-link="sql.laboratorio">Laboratorio SQL</a>  (href impostato da setLinks)
    Uso nelle slide:             LINK.sql.modulo('S04')  ->  URL assoluto della lezione
    Da dbms/modulo-NN/ a un'altra pagina di dbms si usano percorsi relativi (../modulo-NN/slide.html):
-   questa tabella serve per ciò che cambia sito (dbms <-> sql <-> Schemio).
+   questa tabella serve per ciò che cambia sito (dbms <-> sql <-> DBcampus).
    ========================================================================== */
 (function () {
   'use strict';
   var SQL = 'https://thomascasali.github.io/dispensa-sqlite/';
   var DBMS = 'https://thomascasali.github.io/dispensa-dbms/';
-  var SCHEMIO = 'https://db.bvu.life/';   // nome provvisorio del software: da confermare (appendice del piano)
+  var SCHEMIO = 'https://dbcampus.com/';   // nome definitivo: DBcampus (dbcampus.com)
 
   var SQL_MODULI = {
     S01: 'modulo-01-introduzione', S02: 'modulo-02-ddl-tabelle', S03: 'modulo-03-ddl-vincoli',

@@ -36,11 +36,11 @@ Solo SQL (da `sqlrunner.js`): `SqlRunner`, `SchemaPanel`, `MySQLDiff`, `SqlExerc
 ## Struttura cartelle
 
 ```
-index.html                        indice: 13 lezioni, laboratorio, esercizi, quiz, link a DBMS e Schemio
+index.html                        indice: 13 lezioni, laboratorio, esercizi, quiz, link a DBMS e DBcampus
 assets/                           kit copiato da ../dbms + sqlrunner.js + caso.js + db/ (seed generati)
 modello/slide.html                modello di lezione e vetrina dei componenti
 modulo-NN-slug/slide.html         una lezione per cartella (NN a due cifre)
-laboratorio/index.html            SQL libero su Suonami, Biblioteca, Torneo, vuoto, file .sql o progetto Schemio
+laboratorio/index.html            SQL libero su Suonami, Biblioteca, Torneo, vuoto, file .sql o progetto DBcampus
 esercizi/  quiz/                  esercizi eseguibili; quiz per lezione (domande-NN.js) e verifica finale
 sql/                              script scaricabili dei casi di studio (SQLite, MySQL, dati)
 scripts/genera-seed.js            sql/*.sql -> assets/db/*.js ; scripts/revisione.js (copia)

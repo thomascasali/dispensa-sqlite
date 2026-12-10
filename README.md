@@ -26,7 +26,7 @@ nella pagina, su un database SQLite in memoria (sql.js): non serve installare ni
 
 Ogni lezione è `modulo-NN-slug/slide.html`. In più: `laboratorio/` (SQL libero), `esercizi/` (71 esercizi in un'unica pagina con filtri) e `quiz/` (un quiz per lezione e una verifica finale, `quiz.html?modulo=N` oppure `?modulo=finale`).
 Gli script scaricabili dei casi di studio sono in `sql/`. La teoria sta nella dispensa gemella
-(https://thomascasali.github.io/dispensa-dbms/); gli schemi si disegnano con Schemio (https://db.bvu.life).
+(https://thomascasali.github.io/dispensa-dbms/); gli schemi si disegnano con DBcampus (https://dbcampus.com).
 
 ## Comandi delle slide
 

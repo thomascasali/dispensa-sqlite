@@ -1,7 +1,7 @@
 /* Domande del quiz — lezione SQL 4 — Dal diagramma allo script.
    Formato: QUIZ.registra(N, [{ question, options[], correct (indice 0-based), explanation }]), vedi quiz/domande.js. */
 QUIZ.registra(4, [
-  { question: "Nello script esportato da Schemio, in quale ordine compaiono i CREATE TABLE?",
+  { question: "Nello script esportato da DBcampus, in quale ordine compaiono i CREATE TABLE?",
     options: ["Prima le tabelle riferite da una chiave esterna, poi quelle che le riferiscono", "In ordine alfabetico", "Nell'ordine in cui le entità sono state disegnate", "Prima le tabelle con più colonne"],
     correct: 0,
     explanation: "Una tabella figlia punta a una tabella padre: se il padre non c'è ancora, i dati non si possono inserire. Per questo artista viene prima di album." },
@@ -28,7 +28,7 @@ QUIZ.registra(4, [
   { question: "Lo script SQL esportato per SQLite si può eseguire senza modifiche anche in MySQL.",
     options: ["Vero", "Falso"],
     correct: 1,
-    explanation: "I dialetti differiscono: tipi (TEXT contro VARCHAR), autoincremento, CHECK, PRAGMA, creazione del database. Schemio esporta uno script per ciascun dialetto." },
+    explanation: "I dialetti differiscono: tipi (TEXT contro VARCHAR), autoincremento, CHECK, PRAGMA, creazione del database. DBcampus esporta uno script per ciascun dialetto." },
   { question: "In SQLite le chiavi esterne sono controllate solo se si esegue PRAGMA foreign_keys = ON per la connessione.",
     options: ["Vero", "Falso"],
     correct: 0,

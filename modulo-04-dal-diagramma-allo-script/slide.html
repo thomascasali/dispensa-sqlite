@@ -101,7 +101,7 @@ PRAGMA foreign_key_check;`;
 
 const slides = [
   { copertina: true, sezione: 'Apertura', titolo: 'Dal diagramma allo script',
-    sottotitolo: 'Un diagramma E/R disegnato in Schemio diventa un database SQLite che risponde alle query.',
+    sottotitolo: 'Un diagramma E/R disegnato in DBcampus diventa un database SQLite che risponde alle query.',
     note: ['Questo modulo fa da ponte tra la progettazione, studiata nella dispensa di basi di dati, e la pratica con SQL.',
            'Parte dal diagramma di Suonami e arriva a un database vero, eseguito qui nel browser.'] },
 
@@ -115,7 +115,7 @@ const slides = [
           { icon: '4', label: 'Dati', sub: 'INSERT', color: 'var(--purple)' },
           { icon: '5', label: 'Query', sub: 'SELECT', color: 'var(--warn)' },
         ]} />
-        <p>Le prime due tappe stanno nella dispensa di basi di dati. Qui si parte dalla terza: lo script SQL che Schemio produce dal diagramma.</p>
+        <p>Le prime due tappe stanno nella dispensa di basi di dati. Qui si parte dalla terza: lo script SQL che DBcampus produce dal diagramma.</p>
         <div className="row">
           <ActivityBadge href={LINK.dbms.modulo(7)} label="DBMS 7: progettazione concettuale" icon="🧩" />
           <ActivityBadge href={LINK.dbms.modulo(8)} label="DBMS 8: il modello relazionale" icon="📐" />
@@ -124,29 +124,29 @@ const slides = [
         </div>
       </div>
     ),
-    note: ['Ripasso rapido del percorso di progetto. Le tappe 1 e 2 si fanno sulla carta o in Schemio; la tappa 3 è l\'ingresso di questa dispensa.',
+    note: ['Ripasso rapido del percorso di progetto. Le tappe 1 e 2 si fanno sulla carta o in DBcampus; la tappa 3 è l\'ingresso di questa dispensa.',
            'I tre collegamenti portano ai moduli della dispensa DBMS che spiegano il perché di ogni passaggio.'] },
 
-  { sezione: 'Schemio', titolo: 'Aprire Suonami in Schemio',
+  { sezione: 'DBcampus', titolo: 'Aprire Suonami in DBcampus',
     contenuto: () => (
       <div className="stack-lg">
         <Grid cols={3} stretch>
           <Card tone="accent"><h3>1. Apri</h3><p className="small">Il progetto di esempio Suonami si carica dal pulsante qui sotto.</p></Card>
-          <Card tone="info"><h3>2. Guarda</h3><p className="small">Il diagramma E/R, poi lo schema logico che Schemio ricava da solo.</p></Card>
+          <Card tone="info"><h3>2. Guarda</h3><p className="small">Il diagramma E/R, poi lo schema logico che DBcampus ricava da solo.</p></Card>
           <Card tone="success"><h3>3. Esporta</h3><p className="small">Dal menu di esportazione scegli SQL e il dialetto: SQLite o MySQL.</p></Card>
         </Grid>
-        <div className="row"><ActivityBadge href={LINK.schemio.suonami} label="Apri Suonami in Schemio" icon="🧩" /></div>
-        <Box type="info" title="Schemio è in costruzione">
-          Se la pagina non risponde, nulla si ferma: lo script che Schemio esporta è già pronto in questa dispensa e lo useremo nelle prossime slide.
+        <div className="row"><ActivityBadge href={LINK.schemio.suonami} label="Apri Suonami in DBcampus" icon="🧩" /></div>
+        <Box type="info" title="DBcampus è in costruzione">
+          Se la pagina non risponde, nulla si ferma: lo script che DBcampus esporta è già pronto in questa dispensa e lo useremo nelle prossime slide.
         </Box>
       </div>
     ),
-    note: ['Schemio è l\'editor di diagrammi E/R che accompagna la dispensa. Il progetto di esempio contiene lo schema concettuale, quello logico e gli script SQL di Suonami.',
-           'Durante la lezione conviene aprire Schemio in un\'altra scheda e tornare qui per eseguire lo script.'] },
+    note: ['DBcampus è l\'editor di diagrammi E/R che accompagna la dispensa. Il progetto di esempio contiene lo schema concettuale, quello logico e gli script SQL di Suonami.',
+           'Durante la lezione conviene aprire DBcampus in un\'altra scheda e tornare qui per eseguire lo script.'] },
 
   { sezione: 'Schema E/R', titolo: 'Lo schema E/R di Suonami',
     contenuto: () => (
-      <ER model={SUONAMI.concettuale} caption="Suonami: lo stesso file .schemio.json aperto in Schemio" height={430}
+      <ER model={SUONAMI.concettuale} caption="Suonami: lo stesso file .schemio.json aperto in DBcampus" height={430}
         steps={[
           ['artista', 'artista.*', 'album', 'album.*', 'pubblica', 'brano', 'brano.*', 'comprende', 'genere', 'genere.*', 'appartiene', 'sottogenere_di'],
           ['solista', 'solista.*', 'gruppo', 'gruppo.*', 'g_artista', 'membro_di', 'membro_di.*'],
@@ -154,7 +154,7 @@ const slides = [
         ]} />
     ),
     note: ['Il diagramma si legge a zone: catalogo musicale, artisti e gruppi, utenti e ascolti. Con la freccia destra si rivela una zona alla volta.',
-           'È lo stesso file che Schemio apre: il componente delle slide legge la parte concettuale del formato di scambio.'] },
+           'È lo stesso file che DBcampus apre: il componente delle slide legge la parte concettuale del formato di scambio.'] },
 
   { sezione: 'Schema logico', titolo: 'Lo schema logico generato',
     contenuto: () => (
@@ -195,7 +195,7 @@ const slides = [
         <Box type="info" title="Differenze MySQL">Nelle slide, il riquadro con questa icona mostra la versione MySQL accanto a quella SQLite.</Box>
       </div>
     ),
-    note: ['Schemio esporta lo stesso schema in due dialetti. Il diagramma è uno solo, i dialetti sono due modi di scrivere il database.',
+    note: ['DBcampus esporta lo stesso schema in due dialetti. Il diagramma è uno solo, i dialetti sono due modi di scrivere il database.',
            'Per l\'esame conviene saper scrivere SQL standard e dire a voce quale parte cambia nel DBMS usato in aula.'] },
 
   { sezione: 'Esportare il DDL', titolo: 'Le stesse due tabelle nei due dialetti',
@@ -241,8 +241,8 @@ const slides = [
       <div className="stack-lg">
         <Grid cols={2} stretch>
           <Card tone="info">
-            <h3>Da Schemio</h3>
-            <p className="small">Nel menu di Schemio c&apos;è il pulsante «Prova nella dispensa SQL»: il laboratorio riceve il progetto e crea le tabelle.</p>
+            <h3>Da DBcampus</h3>
+            <p className="small">Nel menu di DBcampus c&apos;è il pulsante «Prova nella dispensa SQL»: il laboratorio riceve il progetto e crea le tabelle.</p>
           </Card>
           <Card tone="accent">
             <h3>Da file</h3>
@@ -256,7 +256,7 @@ const slides = [
         </div>
       </div>
     ),
-    note: ['Il laboratorio è una pagina a parte: editor libero, scelta del database e caricamento dei file. Accetta anche il progetto esportato da Schemio.',
+    note: ['Il laboratorio è una pagina a parte: editor libero, scelta del database e caricamento dei file. Accetta anche il progetto esportato da DBcampus.',
            'I due file scaricabili sono gli stessi script usati nelle slide.'] },
 
   { sezione: 'Errori tipici', titolo: 'Errori tipici negli script',
@@ -271,7 +271,7 @@ const slides = [
       </div>
     ),
     note: ['Si esegue lo script: la INSERT su album fallisce con «no such table: main.artista», perché a quel punto artista non è stata ancora creata.',
-           'La correzione è mettere le CREATE e le INSERT nell\'ordine delle dipendenze: prima artista, poi album. Chi parte dal diagramma di Schemio trova l\'ordine già giusto.'] },
+           'La correzione è mettere le CREATE e le INSERT nell\'ordine delle dipendenze: prima artista, poi album. Chi parte dal diagramma di DBcampus trova l\'ordine già giusto.'] },
 
   { sezione: 'MySQL', titolo: 'Eseguirlo in MySQL',
     contenuto: () => (
@@ -289,7 +289,7 @@ const slides = [
   { sezione: 'Esercizi', titolo: 'Esercizio 1: una nuova entità, CONCERTO',
     contenuto: () => (
       <SqlExercise n={1} id="s04-e1" db="suonami"
-        text="In Schemio hai aggiunto CONCERTO(id_concerto, data, luogo) collegato ad ARTISTA: ogni concerto ha un artista. Scrivi la tabella concerto: chiave numerica id_concerto; data e luogo di testo obbligatori; id_artista obbligatorio, chiave esterna verso artista."
+        text="In DBcampus hai aggiunto CONCERTO(id_concerto, data, luogo) collegato ad ARTISTA: ogni concerto ha un artista. Scrivi la tabella concerto: chiave numerica id_concerto; data e luogo di testo obbligatori; id_artista obbligatorio, chiave esterna verso artista."
         hints={['La chiave numerata in SQLite si scrive INTEGER PRIMARY KEY.', 'La chiave esterna può stare sulla riga: id_artista INTEGER NOT NULL REFERENCES artista(id_artista).']}
         solution={`CREATE TABLE concerto (
   id_concerto  INTEGER PRIMARY KEY,
@@ -299,7 +299,7 @@ const slides = [
 );`} />
     ),
     note: ['Passaggio dal diagramma modificato alla tabella: l\'entità diventa tabella, la relazione 1:N diventa una chiave esterna dal lato N.',
-           'Chi ha Schemio aperto può riesportare e confrontare il proprio script con la soluzione.'] },
+           'Chi ha DBcampus aperto può riesportare e confrontare il proprio script con la soluzione.'] },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 2: i partecipanti ai concerti',
     contenuto: () => (
@@ -366,7 +366,7 @@ INSERT INTO album VALUES (1, 'Venti contrari', 1);`} />
     contenuto: () => (
       <div className="stack-lg">
         <ul>
-          <li>Il diagramma E/R di Schemio si esporta come script DDL in SQLite o in MySQL.</li>
+          <li>Il diagramma E/R di DBcampus si esporta come script DDL in SQLite o in MySQL.</li>
           <li>L&apos;ordine conta: prima le tabelle riferite, poi quelle che le riferiscono.</li>
           <li><span className="mono">PRAGMA foreign_key_check</span> trova le righe orfane dopo un caricamento.</li>
         </ul>
@@ -381,7 +381,7 @@ INSERT INTO album VALUES (1, 'Venti contrari', 1);`} />
            'Il prossimo modulo lavora sui dati già dentro le tabelle: INSERT, UPDATE e DELETE.'] },
 ];
 
-Deck.mount(slides, { modulo: 'S04', nome: 'Dal diagramma allo script', sottotitolo: 'Da Schemio a un database che funziona', corso: 'sql', indice: '../index.html' });
+Deck.mount(slides, { modulo: 'S04', nome: 'Dal diagramma allo script', sottotitolo: 'Da DBcampus a un database che funziona', corso: 'sql', indice: '../index.html' });
 
 </script>
 </body>

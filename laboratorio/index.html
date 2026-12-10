@@ -86,9 +86,9 @@ const ESEMPI = {
 };
 
 const MAX_BYTE = 5 * 1024 * 1024;
-const ORIGINE_SCHEMIO = new URL(LINK.schemio.home).origin;   // l'indirizzo di Schemio sta solo in assets/link.js
+const ORIGINE_SCHEMIO = new URL(LINK.schemio.home).origin;   // l'indirizzo di DBcampus sta solo in assets/link.js
 
-/* Il laboratorio scarica progetti solo da https://db.bvu.life/ : controllo dell'indirizzo prima di ogni fetch. */
+/* Il laboratorio scarica progetti solo da https://dbcampus.com/ : controllo dell'indirizzo prima di ogni fetch. */
 function urlProgettoValido(testo) {
   if (typeof testo !== 'string' || testo.indexOf(ORIGINE_SCHEMIO + '/') !== 0) return false;
   try {
@@ -97,12 +97,12 @@ function urlProgettoValido(testo) {
   } catch (e) { return false; }
 }
 
-/* Da progetto Schemio (formato versione 1) a script SQLite: solo fisico.sqlite + fisico.dati, mai generato. */
+/* Da progetto DBcampus (formato versione 1) a script SQLite: solo fisico.sqlite + fisico.dati, mai generato. */
 function scriptDaProgetto(p) {
-  if (!p || typeof p !== 'object' || p.formato !== 'schemio') return { errore: 'Il file non è un progetto Schemio (manca "formato": "schemio").' };
-  if (typeof p.versione === 'number' && p.versione > 1) return { errore: 'File creato con una versione più recente di Schemio: aggiorna la dispensa o riesporta il progetto.' };
+  if (!p || typeof p !== 'object' || p.formato !== 'schemio') return { errore: 'Il file non è un progetto DBcampus (manca "formato": "schemio").' };
+  if (typeof p.versione === 'number' && p.versione > 1) return { errore: 'File creato con una versione più recente di DBcampus: aggiorna la dispensa o riesporta il progetto.' };
   const f = p.fisico || {};
-  if (typeof f.sqlite !== 'string' || !f.sqlite.trim()) return { errore: 'Il progetto non contiene il DDL per SQLite. Esporta il DDL da Schemio e riprova.' };
+  if (typeof f.sqlite !== 'string' || !f.sqlite.trim()) return { errore: 'Il progetto non contiene il DDL per SQLite. Esporta il DDL da DBcampus e riprova.' };
   return { nome: typeof p.nome === 'string' ? p.nome : 'progetto', testo: f.sqlite + '\n' + (typeof f.dati === 'string' ? f.dati : '') };
 }
 
@@ -174,7 +174,7 @@ function Laboratorio() {
     setRes(null); setVersione((v) => v + 1);
   }
 
-  /* Script (da file o da Schemio): database vuoto più esecuzione dello script; l'errore dice a che istruzione. */
+  /* Script (da file o da DBcampus): database vuoto più esecuzione dello script; l'errore dice a che istruzione. */
   function apriScript(testo, nome, sorgente) {
     chiudiDb();
     const db = Core.creaDb(SQLRef.current, 'vuoto');
@@ -194,7 +194,7 @@ function Laboratorio() {
   function apriProgetto(obj, nome) {
     const r = scriptDaProgetto(obj);
     if (r.errore) { setAvviso({ tipo: 'err', testo: r.errore }); return; }
-    apriScript(r.testo, r.nome, 'Progetto Schemio');
+    apriScript(r.testo, r.nome, 'Progetto DBcampus');
   }
 
   /* Avvio: motore, database iniziale, eventuale ?progetto= */
@@ -221,7 +221,7 @@ function Laboratorio() {
           if (!vivo) return;
           apriProgetto(JSON.parse(testo), 'progetto');
         } catch (e) {
-          if (vivo) setAvviso({ tipo: 'err', testo: 'Non riesco a caricare il progetto da Schemio (' + e.message + '). Il progetto deve essere condiviso come pubblico. In alternativa esporta il file .schemio.json e caricalo da qui.' });
+          if (vivo) setAvviso({ tipo: 'err', testo: 'Non riesco a caricare il progetto da DBcampus (' + e.message + '). Il progetto deve essere condiviso come pubblico. In alternativa esporta il file .schemio.json e caricalo da qui.' });
         }
       } else { apriSeed(dbIniziale); setMotore('pronto'); }
     }, (e) => { if (vivo) { setMotore('errore'); setErrMotore(e.message); } });
@@ -272,7 +272,7 @@ function Laboratorio() {
   const tipoAvviso = { ok: 'ok', err: 'err', info: 'info' };
   return (
     <Pagina titolo="Laboratorio SQL" indietro="../index.html" indietroEtichetta="Indice" largo>
-      <p className="lead">Un database SQLite in memoria, nel tuo browser. Scegli un caso di studio, oppure carica un tuo script o un progetto Schemio. Nulla viene inviato a un server. Per disegnare uno schema e ottenere lo script, apri <a className="text-link" href={LINK.schemio.suonami} target="_blank" rel="noopener noreferrer">Schemio</a>.</p>
+      <p className="lead">Un database SQLite in memoria, nel tuo browser. Scegli un caso di studio, oppure carica un tuo script o un progetto DBcampus. Nulla viene inviato a un server. Per disegnare uno schema e ottenere lo script, apri <a className="text-link" href={LINK.schemio.suonami} target="_blank" rel="noopener noreferrer">DBcampus</a>.</p>
       <div className="lab">
         <div className="lab-col">
           <section className="lab-panel" aria-label="Database">
