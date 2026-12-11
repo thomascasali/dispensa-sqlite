@@ -35,18 +35,22 @@ const slides = [
         <p>Il database salva solo la definizione. Ogni volta che interroghi la vista, la query sotto viene rieseguita sui dati di quel momento.</p>
         <SqlRunner db="suonami" id="s11-vista1" title="classifica_brani" showSchema={false}
           sql={`CREATE VIEW classifica_brani AS
-SELECT b.titolo, ar.nome_arte, SUM(s.n_ascolti) AS ascolti
-FROM brano b
-JOIN album al ON al.id_album = b.id_album
-JOIN artista ar ON ar.id_artista = al.id_artista
-JOIN ascolta s ON s.id_album = b.id_album AND s.numero = b.numero
-GROUP BY b.id_album, b.numero, b.titolo, ar.nome_arte;
+SELECT b.titolo, ar.nome_arte, s.ascolti
+FROM (SELECT id_brano, SUM(n_ascolti) AS ascolti
+      FROM ascolta
+      GROUP BY id_brano) s
+JOIN brano b ON b.id_brano = s.id_brano
+JOIN (SELECT DISTINCT cp.id_brano, al.id_artista
+      FROM comprende cp
+      JOIN album al ON al.id_album = cp.id_album) x ON x.id_brano = b.id_brano
+JOIN artista ar ON ar.id_artista = x.id_artista;
 
 SELECT * FROM classifica_brani ORDER BY ascolti DESC LIMIT 5;`} />
       </div>
     ),
     note: ['CREATE VIEW nome AS SELECT: dopo, la vista si usa come una tabella in FROM, anche dentro un JOIN o una subquery.',
-           'Far notare che il join a quattro tabelle si scrive una volta sola. Chi usa la vista scrive una riga.',
+           'Far notare che la query con la subquery e i quattro join si scrive una volta sola. Chi usa la vista scrive una riga.',
+           'Gli ascolti si sommano prima, per brano, e solo dopo si risale all\'artista passando da comprende e album. La sottoquery con DISTINCT toglie le coppie (brano, artista) ripetute: un brano che sta in due album dello stesso artista (il best of) darebbe due righe. Un DISTINCT sulle colonne finali sarebbe sbagliato, perché fonderebbe brani diversi con gli stessi valori. La classifica parte da Settima vita con 179 ascolti.',
            'Domanda per la classe: se un utente ascolta ancora un brano, cosa cambia nella vista? Cambia da sola, perché non contiene dati propri.'] },
 
   { sezione: 'Viste', titolo: 'La vista mostra solo ciò che serve',
@@ -74,13 +78,13 @@ SELECT * FROM utente_pubblico LIMIT 5;
         <p>Una CTE vale solo per la query che la segue. Si legge dall'alto verso il basso, come una ricetta.</p>
         <SqlRunner db="suonami" id="s11-cte1" title="brani sopra la media"
           sql={`WITH ascolti_brano AS (
-  SELECT id_album, numero, SUM(n_ascolti) AS tot
+  SELECT id_brano, SUM(n_ascolti) AS tot
   FROM ascolta
-  GROUP BY id_album, numero
+  GROUP BY id_brano
 )
 SELECT b.titolo, a.tot
 FROM ascolti_brano a
-JOIN brano b ON b.id_album = a.id_album AND b.numero = a.numero
+JOIN brano b ON b.id_brano = a.id_brano
 WHERE a.tot > (SELECT AVG(tot) FROM ascolti_brano)
 ORDER BY a.tot DESC;`} />
       </div>
@@ -145,18 +149,19 @@ ORDER BY genere, pos;`} />
     contenuto: () => (
       <div className="stack">
         <SqlRunner db="suonami" id="s11-over" title="media dell'album accanto a ogni brano"
-          sql={`SELECT titolo, durata_sec,
-       ROUND(AVG(durata_sec) OVER (PARTITION BY id_album), 1) AS media_album,
-       SUM(durata_sec) OVER (PARTITION BY id_album
-                             ORDER BY numero) AS cumulata
-FROM brano
-WHERE id_album IN (1, 3)
-ORDER BY id_album, numero;`} />
+          sql={`SELECT b.titolo, b.durata_sec,
+       ROUND(AVG(b.durata_sec) OVER (PARTITION BY c.id_album), 1) AS media_album,
+       SUM(b.durata_sec) OVER (PARTITION BY c.id_album
+                               ORDER BY c.numero) AS cumulata
+FROM comprende c
+JOIN brano b ON b.id_brano = c.id_brano
+WHERE c.id_album IN (1, 3)
+ORDER BY c.id_album, c.numero;`} />
         <p className="small muted">Con ORDER BY dentro OVER la somma diventa cumulata: ogni riga somma sé stessa e quelle prima.</p>
       </div>
     ),
     note: ['Stesso concetto, due usi: la media dell\'album è ripetuta su ogni brano (nessun ORDER BY dentro OVER), la somma cumulata cresce riga dopo riga (con ORDER BY).',
-           'Con GROUP BY id_album avremmo avuto una riga sola per album e avremmo perso i titoli.',
+           'Con GROUP BY c.id_album avremmo avuto una riga sola per album e avremmo perso i titoli.',
            'Nelle tracce d\'esame le window functions non compaiono quasi mai. Conviene saperle, ma prima vengono GROUP BY e le subquery.'] },
 
   { sezione: 'Indici', titolo: 'Indici e piano di esecuzione',
@@ -185,8 +190,7 @@ SELECT * FROM utente WHERE piano = 'premium';`} />
   'playlist', p.nome,
   'brani', json((SELECT json_group_array(b.titolo)
                  FROM contiene c
-                 JOIN brano b ON b.id_album = c.id_album
-                              AND b.numero = c.numero
+                 JOIN brano b ON b.id_brano = c.id_brano
                  WHERE c.id_playlist = p.id_playlist))
 ) AS documento
 FROM playlist p
@@ -203,15 +207,8 @@ WHERE p.id_playlist = 1;`} />
       <div className="stack">
         <SqlExercise n={1} id="s11-es1" db="suonami"
           text="Crea la vista playlist_pubbliche con nome della playlist, username del proprietario e numero di brani (colonne playlist, username, n_brani). Includi solo le playlist pubbliche, anche vuote. Poi leggila."
-          hints={['Serve un LEFT JOIN con contiene, così una playlist vuota resta nel risultato.', 'COUNT(c.numero) conta solo le righe con un brano.']}
-          solution={`CREATE VIEW playlist_pubbliche AS
-SELECT p.nome AS playlist, u.username, COUNT(c.numero) AS n_brani
-FROM playlist p
-JOIN utente u ON u.id_utente = p.id_utente
-LEFT JOIN contiene c ON c.id_playlist = p.id_playlist
-WHERE p.pubblica = 1
-GROUP BY p.id_playlist, p.nome, u.username;
-SELECT * FROM playlist_pubbliche;`} />
+          hints={['Serve un LEFT JOIN con contiene, così una playlist vuota resta nel risultato.', 'COUNT(c.id_brano) conta solo le righe con un brano.']}
+          check={{"k":"r","c":3,"n":10,"o":0,"h":"1pms1pe6nz9","i":"s11-es1"}} />
       </div>
     ),
     note: ['Risultato atteso: dieci playlist, due delle quali con soli due brani. Chi scrive JOIN al posto di LEFT JOIN non vede cambiare nulla, perché Suonami non ha playlist pubbliche vuote: il LEFT JOIN protegge i casi futuri.'] },
@@ -222,13 +219,7 @@ SELECT * FROM playlist_pubbliche;`} />
         <SqlExercise n={2} id="s11-es2" db="suonami"
           text="Con una CTE, trova gli username degli utenti che hanno più ascolti totali della media degli utenti che ascoltano. Mostra anche il totale, dal più alto."
           hints={['La CTE calcola il totale per utente.', 'La media si prende con una subquery sulla CTE.']}
-          solution={`WITH per_utente AS (
-  SELECT id_utente, SUM(n_ascolti) AS tot FROM ascolta GROUP BY id_utente
-)
-SELECT u.username, p.tot
-FROM per_utente p JOIN utente u ON u.id_utente = p.id_utente
-WHERE p.tot > (SELECT AVG(tot) FROM per_utente)
-ORDER BY p.tot DESC;`} />
+          check={{"k":"r","c":2,"n":7,"o":1,"h":"1vxedjmekvh","s":"1ec2q46cp74","i":"s11-es2"}} />
       </div>
     ),
     note: ['Risultato atteso: sette utenti sopra la media, con simone.a in testa a 156 ascolti.'] },
@@ -239,14 +230,7 @@ ORDER BY p.tot DESC;`} />
         <SqlExercise n={3} id="s11-es3" db="suonami"
           text="Risali l'albero: per il genere 'Pop punk' elenca tutti i suoi antenati (colonne nome, livello), dal padre in su."
           hints={['Il caso base è il padre di Pop punk, livello 1.', 'Nel passo ricorsivo si cerca il padre del genere appena trovato, fermandosi quando il padre è NULL.']}
-          solution={`WITH RECURSIVE su(nome, livello) AS (
-  SELECT genere_padre, 1 FROM genere WHERE nome = 'Pop punk'
-  UNION ALL
-  SELECT g.genere_padre, su.livello + 1
-  FROM genere g JOIN su ON g.nome = su.nome
-  WHERE g.genere_padre IS NOT NULL
-)
-SELECT nome, livello FROM su;`} />
+          check={{"k":"r","c":2,"n":2,"o":0,"h":"1p2n4fjc6y0","i":"s11-es3"}} />
       </div>
     ),
     note: ['Risultato atteso: due righe, Punk rock e Rock.'] },
@@ -257,15 +241,7 @@ SELECT nome, livello FROM su;`} />
         <SqlExercise n={4} id="s11-es4" db="suonami"
           text="Per ogni utente mostra il brano che ha ascoltato più volte (colonne username, titolo, n_ascolti). A parità, il titolo in ordine alfabetico."
           hints={['ROW_NUMBER() OVER (PARTITION BY id_utente ORDER BY n_ascolti DESC, titolo).', 'Il filtro sulla posizione 1 si fa in una query esterna.']}
-          solution={`SELECT username, titolo, n_ascolti FROM (
-  SELECT u.username, b.titolo, a.n_ascolti,
-         ROW_NUMBER() OVER (PARTITION BY a.id_utente
-                            ORDER BY a.n_ascolti DESC, b.titolo) AS rn
-  FROM ascolta a
-  JOIN utente u ON u.id_utente = a.id_utente
-  JOIN brano b ON b.id_album = a.id_album AND b.numero = a.numero
-) WHERE rn = 1
-ORDER BY username;`} />
+          check={{"k":"r","c":3,"n":19,"o":1,"h":"1wfvsujtn54","s":"1wfvsujtn54","i":"s11-es4"}} />
       </div>
     ),
     note: ['Risultato atteso: 19 righe, una per ogni utente che ha ascoltato qualcosa. La condizione rn = 1 non si può mettere nel WHERE della stessa query, perché le window functions si calcolano dopo il WHERE: per questo serve la query esterna.'] },
@@ -275,13 +251,8 @@ ORDER BY username;`} />
       <div className="stack">
         <SqlExercise n={5} id="s11-es5" db="suonami"
           text="Per la playlist 5 mostra posizione, titolo, durata e la durata cumulata in secondi (colonne posizione, titolo, durata_sec, cumulata), in ordine di posizione."
-          hints={['SUM(durata_sec) OVER (ORDER BY posizione) dà il totale parziale.', 'Il join con brano usa le due colonne della chiave: id_album e numero.']}
-          solution={`SELECT c.posizione, b.titolo, b.durata_sec,
-       SUM(b.durata_sec) OVER (ORDER BY c.posizione) AS cumulata
-FROM contiene c
-JOIN brano b ON b.id_album = c.id_album AND b.numero = c.numero
-WHERE c.id_playlist = 5
-ORDER BY c.posizione;`} />
+          hints={['SUM(durata_sec) OVER (ORDER BY posizione) dà il totale parziale.', 'Il join con brano usa id_brano.']}
+          check={{"k":"r","c":4,"n":4,"o":1,"h":"1yled7y10sc","s":"1yled7y10sc","i":"s11-es5"}} />
       </div>
     ),
     note: ['Risultato atteso: quattro brani e una cumulata finale di 798 secondi. Variante per i più veloci: la cumulata in minuti con ROUND(... / 60.0, 1).'] },

@@ -30,8 +30,8 @@
    Per un modulo nuovo: copiare questo file in modulo-NN-slug/slide.html, cambiare i percorsi
    (assets e scripts restano ../) e sostituire le slide. Ogni slide ha le note per chi parla.
    Regole per le slide SQL: tutto l'SQL è eseguibile (SqlRunner); Code solo per comandi di shell;
-   le differenze di dialetto stanno in MySQLDiff; ogni esercizio ha la sua solution;
-   nelle solution i valori vanno tra apici o backtick senza ${...} (li legge tests/sql.test.js). */
+   le differenze di dialetto stanno in MySQLDiff; ogni esercizio ha il suo `check`
+   (impronta del risultato atteso); la query di soluzione sta solo in docente/soluzioni.json, non versionata. */
 const { useState } = React;
 const { Box, Glow, Chip, Grid, Card, Btn, Field, Kbd, Table, Flow, CompareTwo, ActivityBadge, Steps, Code,
         Quiz, CommandBox, Esercizio, DataTable, Dict, FD, Algebra, Traccia,
@@ -66,7 +66,7 @@ const slides = [
           <Box type="danger" title="Errore tipico">Cardinalità scritta sul lato sbagliato.</Box>
           <Box type="tip" title="Suggerimento">Leggi la cardinalità a voce, frase per frase.</Box>
         </Grid>
-        <Box type="success" title="Corretto">Ogni brano appartiene a un solo album.</Box>
+        <Box type="success" title="Corretto">Ogni album ha almeno un brano.</Box>
         <div className="row"><Chip>entità</Chip><Chip color="info">relazione</Chip><Chip color="success">identificatore</Chip><Chip color="warn">opzionale</Chip><Chip color="danger">errore</Chip><Chip color="purple">generalizzazione</Chip></div>
       </div>
     ),
@@ -98,13 +98,13 @@ const slides = [
       <div className="stack">
         <Table head={['Livello', 'Che cosa vede', 'Esempio']} rows={[
           ['Esterno', 'Una vista per ogni utente', 'Classifica dei brani'],
-          ['Logico', 'Lo schema relazionale', 'BRANO(id_album, numero, ...)'],
+          ['Logico', 'Lo schema relazionale', 'BRANO(id_brano, titolo, ...)'],
           ['Interno', 'File e indici', 'idx_ascolta_brano'],
         ]} hlRow={1} />
-        <p>Una dipendenza funzionale: <FD left={['id_album', 'numero']} right={['titolo', 'durata_sec']} note="La coppia (album, numero) determina titolo e durata." /></p>
+        <p>Una dipendenza funzionale: <FD left={['id_brano']} right={['titolo', 'durata_sec']} note="Il codice del brano determina titolo e durata." /></p>
         <Dict rows={[
-          { name: 'id_album', type: 'INTEGER', description: 'Album a cui appartiene il brano', constraints: 'PK, FK verso ALBUM' },
-          { name: 'numero', type: 'INTEGER', description: 'Numero di traccia nell\'album', constraints: 'PK, ≥ 1' },
+          { name: 'id_brano', type: 'INTEGER', description: 'Codice del brano', constraints: 'PK' },
+          { name: 'titolo', type: 'TEXT', description: 'Titolo del brano', constraints: 'NOT NULL' },
           { name: 'durata_sec', type: 'INTEGER', description: 'Durata in secondi', constraints: 'NOT NULL, > 0' },
         ]} />
       </div>
@@ -145,8 +145,8 @@ const slides = [
       <div className="stack">
         <Steps mode="cumulative" steps={[
           { title: 'Si legge il testo', content: <p>«Un album contiene uno o più brani»: dalla frase nasce la relazione COMPRENDE.</p> },
-          { title: 'Si fissano le cardinalità', content: <p>ALBUM (1,N) e BRANO (1,1): ogni brano sta in un solo album.</p> },
-          { title: 'Si sceglie l\'identificatore', content: <p>BRANO è identificato da <span className="mono hl">numero</span> e da ALBUM.</p> },
+          { title: 'Si fissano le cardinalità', content: <p>ALBUM (1,N) e BRANO (1,N): un brano può stare in più album.</p> },
+          { title: 'Si sceglie l\'identificatore', content: <p>BRANO ha un identificatore interno, <span className="mono hl">id_brano</span>: il numero di traccia è un attributo di COMPRENDE.</p> },
         ]} />
       </div>
     ),
@@ -192,14 +192,14 @@ const slides = [
     ),
     note: 'MySQLDiff è l\'unico modo ammesso per mostrare le differenze di dialetto: a sinistra SQLite, a destra MySQL, in fondo una riga di spiegazione.' },
 
-  { sezione: 'Esercizi', titolo: 'SqlExercise: consegna, esecutore e soluzione',
+  { sezione: 'Esercizi', titolo: 'SqlExercise: consegna, esecutore e controllo',
     contenuto: () => (
       <SqlExercise n={1} id="modello-es1" db="suonami"
         text="Elenca i titoli dei brani con contenuto esplicito, dal più lungo al più corto."
         hints={['La colonna esplicito vale 0 oppure 1.', 'Serve un ORDER BY sulla durata, decrescente.']}
-        solution={"SELECT titolo FROM brano WHERE esplicito = 1 ORDER BY durata_sec DESC;"} />
+        check={{"k":"r","c":1,"n":6,"o":1,"h":"1ivcskjcje4","s":"nt31w5eeoq","i":"modello-es1"}} />
     ),
-    note: 'L\'esecutore confronta il risultato dello studente con quello della soluzione: l\'ordine conta solo se la soluzione ha un ORDER BY, i nomi delle colonne non contano. La soluzione si apre dal pulsante in fondo.' },
+    note: 'L\'esecutore confronta il risultato dello studente con quello atteso, memorizzato come impronta: l\'ordine conta solo se la soluzione ha un ORDER BY, i nomi delle colonne non contano. La query di soluzione non è nella pagina: sta in docente/.' },
 
   { sezione: 'Schemi', titolo: 'Il caso Suonami: E/R e schema logico',
     contenuto: () => (
@@ -220,20 +220,20 @@ const slides = [
 
   { sezione: 'Esercizi', titolo: 'Esercizio svolto con suggerimenti',
     contenuto: () => (
-      <Esercizio title="Chiave di BRANO" text="Nella tabella BRANO il titolo non basta a identificare un brano: due album possono avere una traccia con lo stesso titolo. Quale chiave primaria scegli?"
-        hints={['Quali valori restano uguali per due brani di album diversi?', 'Il numero di traccia vale solo dentro un album.']}
+      <Esercizio title="Chiave di COMPRENDE" text="La tabella COMPRENDE collega un album a un brano e ha il numero di traccia. Quale chiave primaria scegli?"
+        hints={['Un brano può stare in più album, e un album ha più brani.', 'Il numero di traccia vale solo dentro un album.']}
         steps={[
-          { title: 'Candidati', content: <p>Il solo <span className="mono">numero</span> non basta: ogni album ha una traccia 1.</p> },
-          { title: 'Soluzione', content: <p>La coppia <span className="mono hl">(id_album, numero)</span> identifica ogni brano.</p> },
+          { title: 'Candidati', content: <p>Né <span className="mono">id_album</span> né <span className="mono">id_brano</span> bastano da soli: ogni album ha più brani e un brano può stare in più album.</p> },
+          { title: 'Soluzione', content: <p>La coppia <span className="mono hl">(id_album, id_brano)</span> identifica ogni riga.</p> },
         ]} />
     ),
     note: 'Esercizio svolto: consegna, suggerimenti uno alla volta e soluzione a passi dietro il pulsante. Solo per esercizi svolti: le sfide non hanno soluzione pubblica.' },
 
   { sezione: 'Verifica', titolo: 'Domanda di comprensione: Quiz',
     contenuto: () => (
-      <Quiz question="Quale chiave primaria ha la tabella BRANO di Suonami?"
-        options={['Solo numero', 'Solo titolo', 'La coppia (id_album, numero)', 'durata_sec']} correct={2}
-        explanation="Il numero di traccia è unico solo all'interno dell'album: serve la coppia." />
+      <Quiz question="Quale chiave primaria ha la tabella COMPRENDE di Suonami?"
+        options={['Solo id_album', 'Solo numero', 'La coppia (id_album, id_brano)', 'durata_sec']} correct={2}
+        explanation="Un album ha più brani e un brano può stare in più album: serve la coppia." />
     ),
     note: 'Il feedback è immediato e dice anche perché. Il pulsante «Riprova» permette di rifare la domanda in classe. Le domande dei quiz di modulo stanno invece in quiz/domande-NN.js.' },
 

@@ -165,7 +165,7 @@ SELECT titolo, durata_sec FROM brano ORDER BY durata_sec DESC LIMIT 5 OFFSET 5;`
         <SqlRunner db="suonami" title="DISTINCT" id="s06-distinct" maxRows={5} sql={`SELECT anno FROM album ORDER BY anno DESC;
 
 SELECT DISTINCT anno FROM album ORDER BY anno DESC;`} />
-        <p className="small muted">Venti album, tredici anni diversi.</p>
+        <p className="small muted">Ventuno album, tredici anni diversi.</p>
       </div>
     ),
     note: ['Il risultato della prima query ripete gli anni; la seconda li elenca una volta sola. Il conteggio delle righe sotto la tabella lo conferma.',
@@ -211,7 +211,7 @@ LIMIT 2;`} /></div> },
       <SqlExercise n={1} id="s06-e1" db="suonami"
         text="Elenca il nome d'arte degli artisti che non sono italiani (paese diverso da IT)."
         hints={['Il paese si scrive con due lettere maiuscole tra apici.', 'L\'operatore del «diverso» è <>.']}
-        solution={`SELECT nome_arte FROM artista WHERE paese <> 'IT';`} />
+        check={{"k":"r","c":1,"n":2,"o":0,"h":"4pi71szttc","i":"s06-e1"}} />
     ),
     note: ['Risultato atteso: due artisti. Chi scrive NOT paese = \'IT\' ottiene lo stesso risultato.', 'Un esercizio breve per prendere confidenza con l\'editor.'] },
 
@@ -220,9 +220,7 @@ LIMIT 2;`} /></div> },
       <SqlExercise n={2} id="s06-e2" db="suonami"
         text="Titolo e anno degli EP e dei singoli usciti tra il 2020 e il 2023 inclusi, in ordine di anno e, a parità, di titolo."
         hints={['Il tipo può essere EP oppure singolo: IN risolve.', 'ORDER BY anno, titolo.']}
-        solution={`SELECT titolo, anno FROM album
-WHERE anno BETWEEN 2020 AND 2023 AND tipo IN ('EP', 'singolo')
-ORDER BY anno, titolo;`} />
+        check={{"k":"r","c":2,"n":4,"o":1,"h":"20zdtuwca19","s":"egh1clwuje","i":"s06-e2"}} />
     ),
     note: ['Quattro righe. L\'ordinamento conta: il confronto lo verifica perché la soluzione contiene un ORDER BY.'] },
 
@@ -231,7 +229,7 @@ ORDER BY anno, titolo;`} />
       <SqlExercise n={3} id="s06-e3" db="suonami"
         text="Elenca i titoli dei brani che contengono la sequenza «mare» in qualsiasi posizione, scritta con qualunque combinazione di maiuscole."
         hints={['Il carattere jolly è %. Va prima e dopo la parola.']}
-        solution={`SELECT titolo FROM brano WHERE titolo LIKE '%mare%';`} />
+        check={{"k":"r","c":1,"n":2,"o":0,"h":"27yxoyp6z7e","i":"s06-e3"}} />
     ),
     note: ['Risultato atteso: Mareggio e Mareggiata. Mareggio comincia con la maiuscola, e LIKE in SQLite non ci fa caso.'] },
 
@@ -240,7 +238,7 @@ ORDER BY anno, titolo;`} />
       <SqlExercise n={4} id="s06-e4" db="suonami"
         text="Dalla tabella membro, mostra id_solista, id_gruppo, dal e al per chi ha lasciato il gruppo (anno di uscita presente)."
         hints={['L\'anno di uscita è NULL per chi è ancora nel gruppo.', 'Il contrario di IS NULL è IS NOT NULL.']}
-        solution={`SELECT id_solista, id_gruppo, dal, al FROM membro WHERE al IS NOT NULL;`} />
+        check={{"k":"r","c":4,"n":2,"o":0,"h":"2dry17emkka","i":"s06-e4"}} />
     ),
     note: ['Risultato atteso: due righe, un batterista che ha lasciato nel 2019 e uno nel 2018.', 'Chi scrive al <> NULL ottiene zero righe: è l\'errore del confronto con NULL.'] },
 
@@ -249,7 +247,7 @@ ORDER BY anno, titolo;`} />
       <SqlExercise n={5} id="s06-e5" db="suonami"
         text="Titolo e durata dei tre brani più brevi, dal più corto."
         hints={['ORDER BY sulla durata, crescente.', 'LIMIT 3 va in fondo alla query.']}
-        solution={`SELECT titolo, durata_sec FROM brano ORDER BY durata_sec LIMIT 3;`} />
+        check={{"k":"r","c":2,"n":3,"o":1,"h":"vuiws9onsy","s":"vuiws9onsy","i":"s06-e5"}} />
     ),
     note: ['Brina, Clessidra e Stelle cadenti. Se si dimentica ORDER BY, LIMIT restituisce tre brani qualsiasi.'] },
 
@@ -258,7 +256,7 @@ ORDER BY anno, titolo;`} />
       <SqlExercise n={6} id="s06-e6" db="suonami"
         text="Elenca gli anni in cui è uscito almeno un album, senza ripetizioni, dal più recente."
         hints={['DISTINCT subito dopo SELECT.']}
-        solution={`SELECT DISTINCT anno FROM album ORDER BY anno DESC;`} />
+        check={{"k":"r","c":1,"n":13,"o":1,"h":"218lfshclnq","s":"26niv6u9avo","i":"s06-e6"}} />
     ),
     note: ['Tredici righe. Un errore frequente è scrivere DISTINCT dopo la virgola, come se fosse una colonna.'] },
 
@@ -267,7 +265,7 @@ ORDER BY anno, titolo;`} />
       <SqlExercise n={7} id="s06-e7" db="suonami"
         text="Per i brani più lunghi di quattro minuti mostra titolo e durata in minuti con un decimale (usa round e dividi per 60.0)."
         hints={['Quattro minuti sono 240 secondi.', 'round(valore, 1) arrotonda a una cifra decimale.']}
-        solution={`SELECT titolo, round(durata_sec / 60.0, 1) AS minuti FROM brano WHERE durata_sec > 240;`} />
+        check={{"k":"r","c":2,"n":8,"o":0,"h":"1gdvnju1pec","i":"s06-e7"}} />
     ),
     note: ['Otto righe. Chi divide per 60 senza il punto decimale ottiene minuti interi: il confronto lo segnala come diverso.'] },
 

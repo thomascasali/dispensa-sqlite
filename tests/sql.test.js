@@ -5,16 +5,11 @@
    1. i seed (assets/db/*.js, generati da sql/*.sql) si caricano e Suonami ha i conteggi del PIANO §B.4;
    2. il nucleo di assets/sqlrunner.js: esecuzione di piu' istruzioni, errori in italiano, confronto con la
       soluzione, sola lettura;
-   3. TUTTE le soluzioni degli esercizi nelle slide (sql/modulo-*, laboratorio, esercizi): ogni `solution` /
-      `expected` deve eseguire senza errori sul suo database e restituire almeno una riga (salvo `vuoto: true`);
+   3. esercizi: le pagine servite non contengono soluzioni ma impronte `check`; se c'e' docente/soluzioni.json
+      (non versionata) ogni soluzione deve eseguire, dare almeno una riga (salvo `"vuoto": true`) e corrispondere
+      all'impronta nella pagina (si aggiorna con scripts/impronte.js); senza il file questi controlli si saltano;
    4. la vetrina da file:// con Playwright (si salta se playwright non e' installato).
-
-   Estrazione delle soluzioni (regex documentata):
-     proprieta' `solution` o `expected`, scritta come attributo JSX  solution={`...`} / solution="..."
-     oppure come proprieta' di oggetto  solution: `...`  /  expected: '...'  /  solution = "..."
-     con valore tra apici singoli, doppi o backtick (senza ${...}). Il database e' il `db=` / `db:` piu' vicino
-     (entro 600 caratteri prima, altrimenti dopo; se manca, 'suonami'). `vuoto: true` / `vuoto={true}`
-     entro 600 caratteri attorno alla soluzione ammette un risultato senza righe. */
+ */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -73,11 +68,13 @@ test('seed: ogni database si crea con DDL e dati, senza violazioni di chiavi est
 
 test('Suonami: conteggi del PIANO §B.4 e casi limite', () => {
   const db = Core.creaDb(SQL, 'suonami');
-  const attesi = { genere: 14, artista: 24, solista: 16, gruppo: 8, membro: 14, album: 20, brano: 42, utente: 25, segue: 32, playlist: 12, contiene: 38, ascolta: 41 };
+  const attesi = { genere: 14, artista: 24, solista: 16, gruppo: 8, membro: 14, album: 21, brano: 42, comprende: 45, utente: 25, segue: 32, playlist: 12, contiene: 38, ascolta: 41 };
   for (const [t, n] of Object.entries(attesi)) assert.equal(conta(db, t), n, 'righe in ' + t);
   assert.equal(valore(db, 'SELECT count(*) FROM brano'), 42);
   assert.equal(valore(db, "SELECT titolo FROM brano ORDER BY durata_sec DESC LIMIT 1"), 'Blue Rimini');
   assert.equal(valore(db, 'SELECT max(durata_sec) FROM brano'), 412);
+  assert.equal(valore(db, 'SELECT count(DISTINCT id_brano) FROM comprende'), 42);
+  assert.equal(valore(db, 'SELECT count(*) FROM comprende WHERE id_album = 21'), 3);
   assert.equal(valore(db, 'SELECT count(*) FROM utente WHERE id_utente NOT IN (SELECT id_utente FROM ascolta)'), 6);
   assert.equal(valore(db, 'SELECT count(*) FROM utente WHERE id_utente NOT IN (SELECT id_utente FROM playlist)'), 14);
   assert.equal(valore(db, 'SELECT count(*) FROM playlist WHERE pubblica = 0'), 2);
@@ -174,9 +171,9 @@ test('Ripristina: un database nuovo dal seed torna ai dati iniziali', () => {
 test('schemaDi: tabelle, PK e FK di Suonami', () => {
   const db = Core.creaDb(SQL, 'suonami');
   const s = Core.schemaDi(db);
-  assert.equal(s.length, 12);
+  assert.equal(s.length, 13);
   const brano = s.find((t) => t.nome === 'brano');
-  assert.deepEqual(brano.colonne.filter((c) => c.pk).map((c) => c.nome), ['id_album', 'numero']);
+  assert.deepEqual(brano.colonne.filter((c) => c.pk).map((c) => c.nome), ['id_brano']);
   assert.equal(brano.colonne.find((c) => c.nome === 'genere').fk, 'genere');
   db.close();
 });
@@ -225,84 +222,77 @@ test('confronto: i numeri reali si confrontano con tolleranza', () => {
   assert.equal(verifica('SELECT avg(durata_sec) FROM brano', 'SELECT sum(durata_sec) * 1.0 / count(*) FROM brano').ok, true);
 });
 
-/* ============================================ 3. soluzioni degli esercizi nelle slide */
+/* ============================================ 3. esercizi: impronte e soluzioni del docente */
 
-function trovaHtml(dir, out) {
-  if (!fs.existsSync(dir)) return out;
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) { if (!['node_modules', 'docente', 'tests', '.git', 'assets', 'dist', 'src'].includes(e.name)) trovaHtml(p, out); }
-    else if (e.name.endsWith('.html')) out.push(p);
-  }
-  return out;
-}
+const { trovaCheck, trovaHtml, JSON_SOLUZIONI } = require(path.join(RADICE, 'scripts', 'impronte.js'));
 
-/* Valore letterale JS (apici singoli, doppi, backtick) -> stringa. Ritorna null se contiene ${...}. */
-function leggiLetterale(sorgente, pos) {
-  const q = sorgente[pos];
-  let i = pos + 1, s = '';
-  while (i < sorgente.length && sorgente[i] !== q) {
-    if (sorgente[i] === '\\') { s += sorgente[i] + sorgente[i + 1]; i += 2; continue; }
-    s += sorgente[i++];
-  }
-  if (q === '`' && s.includes('${')) return null;
-  try { return new Function('return ' + q + s + q)(); } catch (e) { return null; }
-}
+const pagine = trovaHtml(RADICE, []);
+const sorgenti = pagine.map((f) => ({ file: path.relative(RADICE, f).replace(/\\/g, '/'), src: fs.readFileSync(f, 'utf8') }));
+const checks = sorgenti.flatMap(({ file, src }) => trovaCheck(src).map((c) => ({ file, obj: c.obj, testo: c.testo })));
 
-const RE_SOL = /\b(solution|expected)\s*(?:[:=]\s*\{?\s*|=\s*\{\s*)(["'`])/g;
-
-function estraiSoluzioni(sorgente, file) {
-  const out = [];
-  let m;
-  RE_SOL.lastIndex = 0;
-  while ((m = RE_SOL.exec(sorgente))) {
-    const pos = m.index + m[0].length - 1;
-    const sql = leggiLetterale(sorgente, pos);
-    if (sql === null) { out.push({ file, errore: 'letterale non leggibile (usa ${...}?) vicino a "' + sorgente.slice(m.index, m.index + 40) + '"' }); continue; }
-    const prima = sorgente.slice(Math.max(0, m.index - 600), m.index);
-    const dopo = sorgente.slice(m.index, m.index + 600 + sql.length);
-    const reDb = /\bdb\s*[:=]\s*\{?\s*["'`](\w+)["'`]/g;
-    let db = 'suonami', x, ultimo = null;
-    while ((x = reDb.exec(prima))) ultimo = x[1];
-    if (ultimo) db = ultimo; else { const d = /\bdb\s*[:=]\s*\{?\s*["'`](\w+)["'`]/.exec(dopo); if (d) db = d[1]; }
-    const vuoto = /\bvuoto\s*[:=]\s*\{?\s*true\b/.test(prima + dopo);
-    out.push({ file, sql, db, vuoto });
-  }
-  return out;
-}
-
-test('estrattore: riconosce attributi JSX e proprieta\' di oggetto', () => {
-  const src = [
-    '<SqlExercise n={1} db="biblioteca" text="x" solution={`SELECT 1;\nSELECT 2`} />',
-    "<SqlRunner db=\"suonami\" expected='SELECT \\'a\\'' vuoto />",
-    '{ n: 3, db: \'torneo\', solution: "SELECT * FROM t WHERE x = \\"y\\"", vuoto: true }',
-    '<SqlRunner expected={`SELECT ${x}`} />'
-  ].join('\n');
-  const r = estraiSoluzioni(src, 'prova.html');
-  assert.equal(r.length, 4);
-  assert.equal(r[0].sql, 'SELECT 1;\nSELECT 2'); assert.equal(r[0].db, 'biblioteca');
-  assert.equal(r[1].sql, "SELECT 'a'");
-  assert.equal(r[2].sql, 'SELECT * FROM t WHERE x = "y"'); assert.equal(r[2].db, 'torneo'); assert.equal(r[2].vuoto, true);
-  assert.ok(r[3].errore);
+test('estrattore: riconosce `check` in JSX e in proprieta\' di oggetto', () => {
+  const src = '<SqlExercise check={{"k":"r","c":1,"t":{"x":{"n":1}},"i":"a"}} />\n{ n: 3, check: {"k":"s","i":"es-3"}, text: "x" }';
+  const r = trovaCheck(src);
+  assert.equal(r.length, 2);
+  assert.equal(r[0].obj.i, 'a'); assert.equal(r[0].obj.t.x.n, 1);
+  assert.equal(r[1].obj.i, 'es-3');
 });
 
-const slideHtml = trovaHtml(RADICE, []).filter((f) => /[\\/](modulo-[^\\/]+|laboratorio|esercizi|quiz)[\\/]/.test(f) || /[\\/]modello[\\/]/.test(f));
-const soluzioni = slideHtml.flatMap((f) => estraiSoluzioni(fs.readFileSync(f, 'utf8'), path.relative(RADICE, f)));
+test('impronte: il confronto accetta il risultato giusto e rifiuta quello sbagliato (senza la soluzione)', () => {
+  const sol = "SELECT titolo FROM brano WHERE esplicito = 1 ORDER BY durata_sec DESC;";
+  const c = Core.calcolaCheck(SQL, 'suonami', sol);
+  assert.equal(Core.verificaCheck(SQL, 'suonami', sol.toLowerCase(), c).ok, true);
+  const v = Core.verificaCheck(SQL, 'suonami', 'SELECT titolo FROM brano WHERE esplicito = 1 ORDER BY durata_sec;', c);
+  assert.equal(v.ok, false); assert.match(v.motivo, /ordine/);
+  assert.match(Core.verificaCheck(SQL, 'suonami', 'SELECT titolo FROM brano;', c).motivo, /42 righe, ne servono 6/);
+  const st = Core.calcolaCheck(SQL, 'suonami', "UPDATE utente SET piano = 'premium' WHERE id_utente = 3;");
+  assert.equal(Core.verificaCheck(SQL, 'suonami', "UPDATE utente SET piano = 'premium' WHERE id_utente = 3;", st).ok, true);
+  assert.equal(Core.verificaCheck(SQL, 'suonami', "UPDATE utente SET piano = 'free' WHERE id_utente = 3;", st).ok, false);
+});
 
-test('slide: ' + soluzioni.length + ' soluzioni trovate in ' + slideHtml.length + ' pagine', () => { assert.ok(true); });
+test('pagine servite: nessuna soluzione e nessun check malformato (' + checks.length + ' esercizi con impronta)', () => {
+  for (const { file, src } of sorgenti) {
+    assert.ok(!/\b(solution|expected)\s*[:=]/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), file + ': contiene una `solution`/`expected`: le soluzioni stanno in docente/');
+    assert.ok(!/Mostra soluzione/.test(src), file + ': mostra una soluzione');
+  }
+  const viste = new Set();
+  for (const c of checks) {
+    assert.ok(c.obj && (c.obj.k === 'r' || c.obj.k === 's') && c.obj.i, c.file + ': check non valido ' + c.testo.slice(0, 60));
+    const k = c.file + '#' + c.obj.i;
+    assert.ok(!viste.has(k), 'check duplicato ' + k);
+    viste.add(k);
+  }
+  const runner = fs.readFileSync(path.join(RADICE, 'assets', 'sqlrunner.js'), 'utf8');
+  assert.ok(!/Mostra soluzione|p\.solution|p\.expected/.test(runner), 'sqlrunner.js non deve rendere soluzioni');
+});
 
-for (const s of soluzioni) {
-  const etichetta = s.file.replace(/\\/g, '/') + ' :: ' + (s.sql || s.errore).replace(/\s+/g, ' ').slice(0, 70);
-  test('soluzione: ' + etichetta, () => {
-    assert.ok(!s.errore, s.errore);
-    assert.ok(SEED[s.db] || s.db === 'vuoto', 'database «' + s.db + '» senza seed');
-    const db = Core.creaDb(SQL, s.db);
+/* Le soluzioni stanno in docente/soluzioni.json (non versionata): in CI manca e questi test si saltano con avviso. */
+const haSoluzioni = fs.existsSync(JSON_SOLUZIONI);
+if (!haSoluzioni) console.warn('AVVISO: docente/soluzioni.json assente, controllo delle soluzioni saltato (cartella non versionata).');
+const soluzioni = haSoluzioni ? JSON.parse(fs.readFileSync(JSON_SOLUZIONI, 'utf8')) : [];
+
+test('soluzioni del docente: ' + soluzioni.length + ' voci, una per ogni check delle pagine', { skip: haSoluzioni ? false : 'docente/soluzioni.json assente (non versionata)' }, () => {
+  const chiavi = new Set(soluzioni.map((v) => v.chiave));
+  assert.equal(chiavi.size, soluzioni.length, 'chiavi duplicate in soluzioni.json');
+  for (const c of checks) assert.ok(chiavi.has(c.file + '#' + c.obj.i), c.file + ' ' + c.obj.i + ': manca la soluzione in docente/soluzioni.json');
+  assert.equal(soluzioni.length, checks.length, 'soluzioni e check non corrispondono');
+});
+
+for (const v of soluzioni) {
+  test('soluzione: ' + v.chiave + ' :: ' + v.sql.replace(/\s+/g, ' ').slice(0, 60), () => {
+    assert.ok(SEED[v.db] || v.db === 'vuoto', 'database «' + v.db + '» senza seed');
+    const db = Core.creaDb(SQL, v.db);
     try {
-      const r = Core.eseguiScript(db, s.sql);
+      const r = Core.eseguiScript(db, v.sql);
       assert.equal(r.errore, null, r.errore && (r.errore.originale + ' (istruzione ' + r.errore.istruzione + ')'));
-      if (r.ultimo && !s.vuoto) assert.ok(r.ultimo.righe.length >= 1, 'la soluzione non restituisce righe (se e\' voluto: vuoto: true)');
-      assert.equal(Core.verifica(SQL, s.db, s.sql, s.sql).ok, true, 'la soluzione non coincide con se stessa');
+      if (r.ultimo && !v.vuoto) assert.ok(r.ultimo.righe.length >= 1, 'la soluzione non restituisce righe (se e\' voluto: "vuoto": true)');
     } finally { db.close(); }
+    const atteso = Core.calcolaCheck(SQL, v.db, v.sql);
+    atteso.i = v.id;
+    const pagina = checks.find((c) => c.file === v.file && c.obj && c.obj.i === v.id);
+    assert.ok(pagina, 'nessun check in ' + v.file);
+    assert.equal(pagina.testo, JSON.stringify(atteso), 'impronta non aggiornata: node scripts/impronte.js');
+    assert.equal(Core.verificaCheck(SQL, v.db, v.sql, atteso).ok, true, 'la soluzione non supera il proprio controllo');
   });
 }
 
@@ -370,7 +360,7 @@ test('vetrina da file://: SELECT count(*) FROM brano -> 42, errori, confronto, r
     await es1.locator('textarea').fill('SELECT titolo FROM brano WHERE esplicito = 1 ORDER BY durata_sec DESC;');
     await es1.getByRole('button', { name: /Esegui/ }).click();
     assert.match(await es1.locator('.sqlr-box.ok').innerText(), /corretto/i);
-    assert.equal(await es1.locator('details', { hasText: 'Mostra soluzione' }).locator('pre').count(), 1);
+    assert.equal(await es1.locator('details', { hasText: 'Mostra soluzione' }).count(), 0, 'la soluzione non deve essere servita');
 
     // 6. esercizio di modifica
     const es2 = page.locator('section.sqlr-es', { hasText: 'piano premium' });

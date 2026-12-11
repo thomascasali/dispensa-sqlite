@@ -149,13 +149,14 @@ ORDER BY genere, esplicito;`} />
       <SqlRunner id="s08-having" db="suonami" title="album con almeno 3 brani"
         sql={`SELECT a.titolo, COUNT(*) AS brani, SUM(b.durata_sec) AS durata_totale
 FROM album a
-JOIN brano b ON b.id_album = a.id_album
+JOIN comprende c ON c.id_album = a.id_album
+JOIN brano b ON b.id_brano = c.id_brano
 GROUP BY a.id_album, a.titolo
 HAVING COUNT(*) >= 3
 ORDER BY durata_totale DESC;`} />
     ),
-    note: ['Quattro album hanno almeno 3 brani: Nove vite (4 brani, 931 secondi), Fari, Venti contrari, 8 bit di cuore.',
-           'Il JOIN produce una riga per brano; il GROUP BY le riunisce per album; il HAVING scarta gli album piccoli.',
+    note: ['Cinque album hanno almeno 3 brani: Nove vite (4 brani, 931 secondi), 8 bit di cuore, Fari, Venti contrari e il best of «Il meglio di Lara Vento», che riprende tre brani di Venti contrari.',
+           'Il JOIN passa da comprende e produce una riga per ogni coppia album-brano; il GROUP BY le riunisce per album; il HAVING scarta gli album piccoli.',
            'Nel GROUP BY ci sono sia id_album sia titolo: l\'id garantisce che due album con lo stesso titolo restino distinti.'] },
 
   { sezione: 'HAVING', titolo: 'Un errore classico: colonne fuori dal GROUP BY',
@@ -179,17 +180,15 @@ GROUP BY genere;`} />
   { sezione: 'Classifiche', titolo: 'Classifica dei brani più ascoltati',
     contenuto: () => (
       <SqlRunner id="s08-class" db="suonami" title="top 5 per ascolti"
-        sql={`SELECT b.titolo, ar.nome_arte, SUM(a.n_ascolti) AS ascolti
+        sql={`SELECT b.titolo, SUM(a.n_ascolti) AS ascolti
 FROM ascolta a
-JOIN brano b   ON b.id_album = a.id_album AND b.numero = a.numero
-JOIN album al  ON al.id_album = b.id_album
-JOIN artista ar ON ar.id_artista = al.id_artista
-GROUP BY a.id_album, a.numero, b.titolo, ar.nome_arte
+JOIN brano b   ON b.id_brano = a.id_brano
+GROUP BY b.id_brano, b.titolo
 ORDER BY ascolti DESC
 LIMIT 5;`} />
     ),
     note: ['Una classifica è sempre la stessa ricetta: join per portare dentro i nomi, GROUP BY per sommare, ORDER BY DESC, LIMIT.',
-           'Il brano ha una chiave composta (id_album, numero), quindi il join con ascolta ha due condizioni. Il GROUP BY ha la chiave (id_album, numero) e anche le colonne che il SELECT mostra, titolo e nome d\'arte.',
+           'Il GROUP BY ha la chiave del brano (id_brano) e la colonna che il SELECT mostra, il titolo. Aggiungere l\'artista passando da comprende e album sarebbe un errore: un brano che sta in due album comparirebbe due volte e i suoi ascolti verrebbero sommati due volte.',
            'In testa c\'è Settima vita con 179 ascolti, tanti per colpa di prof_rossi che da solo ne ha 120.'] },
 
   { sezione: 'NULL', titolo: 'COUNT(*) e COUNT(colonna)',
@@ -238,7 +237,7 @@ FROM membro;`} />
       <SqlExercise n={1} id="s08-es1" db="suonami"
         text="Quanti brani durano più di 3 minuti (180 secondi)? Restituisci un solo numero."
         hints={['Serve un aggregato e un filtro sulle righe.']}
-        solution={`SELECT COUNT(*) FROM brano WHERE durata_sec > 180;`} />
+        check={{"k":"r","c":1,"n":1,"o":0,"h":"18hpsxd8awx","i":"s08-es1"}} />
     ),
     note: ['Due esercizi brevi: un aggregato semplice e un GROUP BY.',
            'Tempo suggerito: cinque minuti in tutto. Chi finisce prima prova la query su un\'altra colonna, per esempio il paese degli artisti.'] },
@@ -248,10 +247,7 @@ FROM membro;`} />
       <SqlExercise n={2} id="s08-es2" db="suonami"
         text="Per ogni piano di abbonamento mostra piano e numero di utenti. Ordina per numero di utenti decrescente e, a parità, per piano."
         hints={['Raggruppa su piano.', 'ORDER BY può avere due criteri separati da virgola.']}
-        solution={`SELECT piano, COUNT(*) AS utenti
-FROM utente
-GROUP BY piano
-ORDER BY utenti DESC, piano;`} />
+        check={{"k":"r","c":2,"n":3,"o":1,"h":"1cx139kwjis","s":"16l0wqasuqo","i":"s08-es2"}} />
     ),
     note: ['Due esercizi brevi: un aggregato semplice e un GROUP BY.',
            'Tempo suggerito: cinque minuti in tutto. Chi finisce prima prova la query su un\'altra colonna, per esempio il paese degli artisti.'] },
@@ -261,30 +257,21 @@ ORDER BY utenti DESC, piano;`} />
     contenuto: () => (
       <SqlExercise n={3} id="s08-es3" db="suonami"
         text="Mostra titolo, numero di brani e durata totale (in secondi) degli album che hanno più di 2 brani."
-        hints={['Serve un JOIN tra album e brano.', 'La condizione sul numero di brani è su un aggregato.']}
-        solution={`SELECT a.titolo, COUNT(*) AS brani, SUM(b.durata_sec) AS durata_totale
-FROM album a
-JOIN brano b ON b.id_album = a.id_album
-GROUP BY a.id_album, a.titolo
-HAVING COUNT(*) > 2;`} />
+        hints={['Serve un JOIN tra album, comprende e brano.', 'La condizione sul numero di brani è su un aggregato.']}
+        check={{"k":"r","c":3,"n":5,"o":0,"h":"6fjqxhjkf5","i":"s08-es3"}} />
     ),
     note: ['Esercizi in stile traccia d\'esame: JOIN, GROUP BY, HAVING e classifica.',
-           'Errore frequente nel 4: dimenticare la seconda condizione del JOIN (numero) e ottenere ascolti attribuiti a brani sbagliati.'] },
+           'Errore frequente nel 4: unire ascolta con comprende per risalire all\'album e sommare due volte gli ascolti dei brani che stanno in più album.'] },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 4',
     contenuto: () => (
       <SqlExercise n={4} id="s08-es4" db="suonami"
         text="I tre brani con più ascolti in totale: titolo e somma degli ascolti, dal più ascoltato."
-        hints={['La tabella ascolta ha una riga per utente e brano.', 'Il brano ha chiave composta: due condizioni nel JOIN.']}
-        solution={`SELECT b.titolo, SUM(a.n_ascolti) AS ascolti
-FROM ascolta a
-JOIN brano b ON b.id_album = a.id_album AND b.numero = a.numero
-GROUP BY a.id_album, a.numero, b.titolo
-ORDER BY ascolti DESC
-LIMIT 3;`} />
+        hints={['La tabella ascolta ha una riga per utente e brano.', 'Per il titolo basta unire ascolta con brano su id_brano.']}
+        check={{"k":"r","c":2,"n":3,"o":1,"h":"1yo24mbhce5","s":"1lk1lg3w310","i":"s08-es4"}} />
     ),
     note: ['Esercizi in stile traccia d\'esame: JOIN, GROUP BY, HAVING e classifica.',
-           'Errore frequente nel 4: dimenticare la seconda condizione del JOIN (numero) e ottenere ascolti attribuiti a brani sbagliati.'] },
+           'Errore frequente nel 4: unire ascolta con comprende per risalire all\'album e sommare due volte gli ascolti dei brani che stanno in più album.'] },
 
 
   { sezione: 'Esercizi', titolo: 'Esercizio 5',
@@ -292,11 +279,7 @@ LIMIT 3;`} />
       <SqlExercise n={5} id="s08-es5" db="suonami"
         text="Elenca gli utenti che non hanno creato nessuna playlist, con il conteggio (che sarà 0): username e playlist."
         hints={['Serve un LEFT JOIN.', 'Conta una colonna della tabella playlist, non COUNT(*).']}
-        solution={`SELECT u.username, COUNT(p.id_playlist) AS playlist
-FROM utente u
-LEFT JOIN playlist p ON p.id_utente = u.id_utente
-GROUP BY u.id_utente, u.username
-HAVING COUNT(p.id_playlist) = 0;`} />
+        check={{"k":"r","c":2,"n":14,"o":0,"h":"1u77wjv6ijc","i":"s08-es5"}} />
     ),
     note: ['Il 5 è il caso del COUNT con il LEFT JOIN visto nella slide sui NULL. Il risultato sono 14 utenti.',
            'Il 6 mette insieme GROUP BY, HAVING, ROUND e ORDER BY: è lo schema di molte query d\'esame.'] },
@@ -306,11 +289,7 @@ HAVING COUNT(p.id_playlist) = 0;`} />
       <SqlExercise n={6} id="s08-es6" db="suonami"
         text="Per ogni genere con almeno 3 brani, mostra genere, numero di brani e durata media (arrotondata a 1 decimale). Ordina per durata media decrescente."
         hints={['HAVING per filtrare i generi.', 'ROUND(valore, 1) arrotonda a un decimale.']}
-        solution={`SELECT genere, COUNT(*) AS brani, ROUND(AVG(durata_sec), 1) AS durata_media
-FROM brano
-GROUP BY genere
-HAVING COUNT(*) >= 3
-ORDER BY durata_media DESC;`} />
+        check={{"k":"r","c":3,"n":7,"o":1,"h":"1a937hjk4a2","s":"25z27mebgfj","i":"s08-es6"}} />
     ),
     note: ['Il 5 è il caso del COUNT con il LEFT JOIN visto nella slide sui NULL. Il risultato sono 14 utenti.',
            'Il 6 mette insieme GROUP BY, HAVING, ROUND e ORDER BY: è lo schema di molte query d\'esame.'] },

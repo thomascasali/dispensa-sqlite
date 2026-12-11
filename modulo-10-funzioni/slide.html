@@ -251,9 +251,7 @@ ORDER BY durata_sec DESC;`} />
       <SqlExercise n={1} id="s10-es1" db="suonami"
         text="Mostra lo username in maiuscolo e la sua lunghezza, per gli utenti il cui username ha più di 9 caratteri."
         hints={['upper() e length().', 'La lunghezza si usa anche nel WHERE.']}
-        solution={`SELECT upper(username) AS username, length(username) AS lunghezza
-FROM utente
-WHERE length(username) > 9;`} />
+        check={{"k":"r","c":2,"n":5,"o":0,"h":"1unge2avyvo","i":"s10-es1"}} />
     ),
     note: ['Stringhe e confronto di date ISO. Il secondo esercizio mostra che non serve nessuna funzione per confrontare le date: basta il formato giusto.',
            'Nel risultato dell\'esercizio 1 compaiono cinque utenti: francesco_t, beatrice_z, gabriele_m, prof_rossi e riccardo.n.'] },
@@ -263,9 +261,7 @@ WHERE length(username) > 9;`} />
       <SqlExercise n={2} id="s10-es2" db="suonami"
         text="Nome e cognome dei solisti nati dal 2000 in poi, scritti in una sola colonna separati da uno spazio."
         hints={['Concatena con ||.', 'Le date ISO si confrontano come testo.']}
-        solution={`SELECT nome || ' ' || cognome AS nome_completo
-FROM solista
-WHERE data_nascita >= '2000-01-01';`} />
+        check={{"k":"r","c":1,"n":7,"o":0,"h":"1v13t5xm0bs","i":"s10-es2"}} />
     ),
     note: ['Stringhe e confronto di date ISO. Il secondo esercizio mostra che non serve nessuna funzione per confrontare le date: basta il formato giusto.',
            'Nel risultato dell\'esercizio 1 compaiono cinque utenti: francesco_t, beatrice_z, gabriele_m, prof_rossi e riccardo.n.'] },
@@ -276,9 +272,7 @@ WHERE data_nascita >= '2000-01-01';`} />
       <SqlExercise n={3} id="s10-es3" db="suonami"
         text="Per ogni ora del giorno, in cui c'è stato almeno un ultimo ascolto, mostra l'ora (due cifre) e il numero di righe di ascolta."
         hints={['L\'ora si estrae con strftime e il formato %H.', 'Raggruppa sul valore calcolato.']}
-        solution={`SELECT strftime('%H', ultimo_ascolto) AS ora, COUNT(*) AS ascolti
-FROM ascolta
-GROUP BY ora;`} />
+        check={{"k":"r","c":2,"n":16,"o":0,"h":"1pzfkoo97er","i":"s10-es3"}} />
     ),
     note: ['Il 3 combina funzione di data e raggruppamento; il 4 è il calcolo dell\'età visto in slide.',
            'La soluzione dell\'esercizio 4 deve usare la stessa data di riferimento: con date(\'now\') il risultato cambia col tempo e non si può confrontare.'] },
@@ -288,10 +282,7 @@ GROUP BY ora;`} />
       <SqlExercise n={4} id="s10-es4" db="suonami"
         text="Username ed età degli utenti con piano studenti, calcolata al 1 dicembre 2026 (anni compiuti, parte intera)."
         hints={['Differenza tra julianday delle due date, divisa per 365.25.', 'CAST(... AS INTEGER) per togliere i decimali.']}
-        solution={`SELECT username,
-       CAST((julianday('2026-12-01') - julianday(data_nascita)) / 365.25 AS INTEGER) AS eta
-FROM utente
-WHERE piano = 'studenti';`} />
+        check={{"k":"r","c":2,"n":8,"o":0,"h":"1wupx866g35","i":"s10-es4"}} />
     ),
     note: ['Il 3 combina funzione di data e raggruppamento; il 4 è il calcolo dell\'età visto in slide.',
            'La soluzione dell\'esercizio 4 deve usare la stessa data di riferimento: con date(\'now\') il risultato cambia col tempo e non si può confrontare.'] },
@@ -302,13 +293,7 @@ WHERE piano = 'studenti';`} />
       <SqlExercise n={5} id="s10-es5" db="suonami"
         text="Per ogni album mostra titolo, anno e una colonna periodo: 'storico' se l'anno è prima del 2015, 'recente' dal 2020 in poi, 'intermedio' altrimenti."
         hints={['CASE con due WHEN e un ELSE.']}
-        solution={`SELECT titolo, anno,
-       CASE
-       WHEN anno < 2015  THEN 'storico'
-       WHEN anno >= 2020 THEN 'recente'
-       ELSE 'intermedio'
-       END AS periodo
-FROM album;`} />
+        check={{"k":"r","c":3,"n":21,"o":0,"h":"183rc0p14ut","i":"s10-es5"}} />
     ),
     note: ['CASE e COALESCE, i due strumenti per rendere esplicita una regola.',
            'Il 6 si può scrivere anche con CASE WHEN al IS NULL THEN 2026 ELSE al END: stessa cosa, più lunga.'] },
@@ -318,8 +303,7 @@ FROM album;`} />
       <SqlExercise n={6} id="s10-es6" db="suonami"
         text="Per ogni riga di membro mostra id_solista, id_gruppo e gli anni di permanenza nel gruppo; per chi è ancora dentro usa il 2026 come anno finale."
         hints={['COALESCE(al, 2026) dà l\'anno finale.']}
-        solution={`SELECT id_solista, id_gruppo, COALESCE(al, 2026) - dal AS anni
-FROM membro;`} />
+        check={{"k":"r","c":3,"n":14,"o":0,"h":"nc2kt0jhqr","i":"s10-es6"}} />
     ),
     note: ['CASE e COALESCE, i due strumenti per rendere esplicita una regola.',
            'Il 6 si può scrivere anche con CASE WHEN al IS NULL THEN 2026 ELSE al END: stessa cosa, più lunga.'] },

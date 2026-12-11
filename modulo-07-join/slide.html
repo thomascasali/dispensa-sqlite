@@ -15,6 +15,7 @@
 <script src="../assets/link.js"></script>
 <script src="../assets/deck.js"></script>
 <script src="../assets/db/suonami.js"></script>
+<script src="../assets/db/biblioteca.js"></script>
 <script src="../assets/sqlrunner.js"></script>
 </head>
 <body>
@@ -95,7 +96,7 @@ function Venn({ tipo }) {
 const slides = [
   { copertina: true, sezione: 'Apertura', titolo: 'JOIN: collegare le tabelle',
     sottotitolo: 'Dalla chiave esterna alla riga collegata: INNER, LEFT, self-join e i loro trabocchetti.',
-    note: ['Fin qui una query leggeva una tabella sola. Ma il diagramma E/R aveva dodici tabelle collegate da chiavi esterne: il JOIN è il modo di usarle.',
+    note: ['Fin qui una query leggeva una tabella sola. Ma il diagramma E/R aveva tredici tabelle collegate da chiavi esterne: il JOIN è il modo di usarle.',
            'Questo è il modulo più importante per la seconda prova: quasi ogni query di una traccia d\'esame contiene un join.'] },
 
   { sezione: 'Perché', titolo: 'Perché servono i join',
@@ -125,7 +126,7 @@ ORDER BY album.anno DESC;`} />
         <p className="small muted">JOIN da solo vuol dire INNER JOIN: restano solo le righe che hanno una corrispondenza da entrambe le parti.</p>
       </div>
     ),
-    note: ['Il risultato ha venti righe, una per album, ognuna con il nome d\'arte al posto del numero.',
+    note: ['Il risultato ha ventuno righe, una per album, ognuna con il nome d\'arte al posto del numero.',
            'Il nome della tabella davanti alla colonna, album.titolo, serve a dire a quale delle due si riferisce: tra poco si vedrà quando è obbligatorio.'] },
 
   { sezione: 'INNER JOIN', titolo: 'Come lavora un INNER JOIN',
@@ -145,40 +146,61 @@ FROM album JOIN artista ON album.id_artista = artista.id_artista;`} />
     note: ['L\'errore è «ambiguous column name: id_artista»: la colonna esiste in entrambe le tabelle e SQLite non sceglie al posto nostro.',
            'Una volta dato un alias, quello e solo quello va usato in tutta la query: non si può più scrivere il nome intero della tabella.'] },
 
-  { sezione: 'INNER JOIN', titolo: 'JOIN su chiave composta, e USING',
+  { sezione: 'INNER JOIN', titolo: 'USING: quando le colonne hanno lo stesso nome',
     contenuto: () => (
       <div className="stack">
-        <p className="small">Un brano si identifica con (id_album, numero): la condizione del join ha due uguaglianze legate da AND. Se le colonne hanno lo stesso nome nelle due tabelle, USING le abbrevia.</p>
-        <SqlRunner db="suonami" title="chiave composta" id="s07-comp" maxRows={4} sql={`SELECT c.posizione, b.titolo, b.durata_sec
+        <p className="small">Se la colonna del join si chiama allo stesso modo nelle due tabelle, USING abbrevia la condizione. Qui: i brani della playlist 3 con la loro durata.</p>
+        <SqlRunner db="suonami" title="ON e USING" id="s07-comp" maxRows={4} sql={`SELECT c.posizione, b.titolo, b.durata_sec
 FROM contiene c
-JOIN brano b ON b.id_album = c.id_album AND b.numero = c.numero
+JOIN brano b ON b.id_brano = c.id_brano
 WHERE c.id_playlist = 3
 ORDER BY c.posizione;
 
 SELECT c.posizione, titolo, durata_sec
 FROM contiene c
-JOIN brano USING (id_album, numero)
+JOIN brano USING (id_brano)
 WHERE c.id_playlist = 3
 ORDER BY c.posizione;`} />
       </div>
     ),
-    note: ['Le due query dicono la stessa cosa. Dimenticare una delle due uguaglianze produce righe in più: ogni brano si abbina a tutti quelli con lo stesso numero di traccia.',
-           'Con USING la colonna comune compare una volta sola, per questo non serve il prefisso.'] },
+    note: ['Le due query dicono la stessa cosa. Con USING la colonna comune compare una volta sola, per questo non serve il prefisso.',
+           'USING funziona solo se le due colonne hanno lo stesso nome; con nomi diversi si usa ON.'] },
+
+  { sezione: 'INNER JOIN', titolo: 'JOIN su chiave composta',
+    contenuto: () => (
+      <div className="stack">
+        <p className="small">Una copia di libro si identifica con (isbn, numero): la condizione del join ha due uguaglianze legate da AND. Qui il caso Biblioteca: i prestiti ancora aperti con la collocazione della copia.</p>
+        <SqlRunner db="biblioteca" title="chiave composta" id="s07-compbib" maxRows={4} sql={`SELECT p.id_prestito, c.collocazione, c.stato
+FROM prestito p
+JOIN copia c ON c.isbn = p.isbn AND c.numero = p.numero
+WHERE p.data_restituzione IS NULL
+ORDER BY p.id_prestito;
+
+SELECT id_prestito, collocazione, stato
+FROM prestito p
+JOIN copia USING (isbn, numero)
+WHERE p.data_restituzione IS NULL
+ORDER BY id_prestito;`} />
+      </div>
+    ),
+    note: ['Suonami non ha chiavi esterne composte da riferire (comprende ha una chiave primaria composta, ma ogni sua chiave esterna è semplice): per questo il caso è preso dalla Biblioteca, dove la copia è identificata dal libro e dal suo numero.',
+           'Le due query dicono la stessa cosa. Dimenticare una delle due uguaglianze produce righe in più: ogni prestito si abbina a tutte le copie con lo stesso numero.'] },
 
   { sezione: 'INNER JOIN', titolo: 'Più di due tabelle',
     contenuto: () => (
       <div className="stack">
-        <p className="small">Per ogni tabella in più si aggiunge un JOIN. Qui: brani della playlist 3 con album e artista. Percorso: contiene → brano → album → artista.</p>
+        <p className="small">Per ogni tabella in più si aggiunge un JOIN. Qui: brani della playlist 3 con album e artista. Percorso: contiene → brano → comprende → album → artista.</p>
         <SqlRunner db="suonami" title="tre join" id="s07-multi" maxRows={4} sql={`SELECT c.posizione, b.titolo, al.titolo AS album, ar.nome_arte AS artista
 FROM contiene c
-JOIN brano b  USING (id_album, numero)
-JOIN album al ON al.id_album = b.id_album
+JOIN brano b ON b.id_brano = c.id_brano
+JOIN comprende cp ON cp.id_brano = b.id_brano
+JOIN album al ON al.id_album = cp.id_album
 JOIN artista ar ON ar.id_artista = al.id_artista
 WHERE c.id_playlist = 3
 ORDER BY c.posizione;`} />
       </div>
     ),
-    note: ['Si legge come un percorso sul diagramma E/R: dalla playlist al brano, dal brano all\'album, dall\'album all\'artista. Ogni passo è una chiave esterna.',
+    note: ['Si legge come un percorso sul diagramma E/R: dalla playlist al brano, dal brano all\'album passando per comprende, dall\'album all\'artista. Ogni passo è una chiave esterna.',
            'L\'ordine dei JOIN non cambia il risultato, ma ogni ON deve poter vedere le tabelle già scritte sopra.'] },
 
   { sezione: 'LEFT JOIN', titolo: 'Come lavora un LEFT JOIN',
@@ -296,49 +318,36 @@ ORDER BY a.id_artista;`} />
 
 SELECT count(*) AS con_il_join
 FROM artista JOIN album ON artista.id_artista = album.id_artista;`} />
-        <Box type="danger" title="Segnale d'allarme">24 artisti per 20 album fanno 480 righe: se il risultato ha molte più righe del previsto, probabilmente manca un ON.</Box>
+        <Box type="danger" title="Segnale d'allarme">24 artisti per 21 album fanno 504 righe: se il risultato ha molte più righe del previsto, probabilmente manca un ON.</Box>
       </div>
     ),
     note: ['Il prodotto cartesiano è l\'operatore × dell\'algebra: utile in teoria, quasi sempre un errore in pratica.',
-           'Il sintomo tipico è un risultato enorme e ripetitivo. Succede anche quando si dimentica una delle due uguaglianze di una chiave composta.'] },
+           'Il sintomo tipico è un risultato enorme e ripetitivo. Succede anche quando si dimentica una delle due uguaglianze di una chiave composta o si salta una tabella intermedia come comprende.'] },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 1: brani con il loro album',
     contenuto: () => (
       <SqlExercise n={1} id="s07-e1" db="suonami"
         text="Per i brani contenuti in album usciti dal 2025 in poi, mostra titolo del brano, titolo dell'album e anno, in ordine di anno e di titolo del brano."
-        hints={['Il collegamento è brano.id_album = album.id_album.', 'Chiama i due titoli con alias diversi, anche se il confronto guarda solo i valori.']}
-        solution={`SELECT b.titolo, al.titolo AS album, al.anno
-FROM brano b JOIN album al ON al.id_album = b.id_album
-WHERE al.anno >= 2025
-ORDER BY al.anno, b.titolo;`} />
+        hints={['Il collegamento passa da comprende: brano, comprende, album.', 'Chiama i due titoli con alias diversi, anche se il confronto guarda solo i valori.']}
+        check={{"k":"r","c":3,"n":9,"o":1,"h":"5g5x5q9u24","s":"20q9jwnc966","i":"s07-e1"}} />
     ),
-    note: ['Sei righe. È il join più semplice, il primo da scrivere a memoria.'] },
+    note: ['Nove righe. Tre sono i brani del best of «Il meglio di Lara Vento»: un brano che sta in più album compare una volta per album. Il join passa da comprende, la tabella ponte tra brano e album.'] },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 2: i brani di un artista',
     contenuto: () => (
       <SqlExercise n={2} id="s07-e2" db="suonami"
         text="Elenca titolo del brano e titolo dell'album per tutti i brani del gruppo «I Fari Spenti», in ordine di traccia."
-        hints={['Percorso: brano, album, artista.', 'Il nome d\'arte si filtra nel WHERE; l\'ordine è per id_album e numero.']}
-        solution={`SELECT b.titolo, al.titolo AS album
-FROM brano b
-JOIN album al ON al.id_album = b.id_album
-JOIN artista ar ON ar.id_artista = al.id_artista
-WHERE ar.nome_arte = 'I Fari Spenti'
-ORDER BY al.id_album, b.numero;`} />
+        hints={['Percorso: brano, comprende, album, artista.', 'Il nome d\'arte si filtra nel WHERE; l\'ordine è per id_album e numero (di comprende).']}
+        check={{"k":"r","c":2,"n":3,"o":1,"h":"gb43ek7t6","s":"6pdltekfx4","i":"s07-e2"}} />
     ),
-    note: ['Tre brani, tutti dell\'album «Fari». Due join di fila: si segue la catena delle chiavi esterne.'] },
+    note: ['Tre brani, tutti dell\'album «Fari». Tre join di fila: si segue la catena delle chiavi esterne.'] },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 3: i membri di un gruppo',
     contenuto: () => (
       <SqlExercise n={3} id="s07-e3" db="suonami"
         text="Per il gruppo «I Fari Spenti» mostra nome, cognome, ruolo e anno di ingresso di ogni membro, in ordine di anno di ingresso e cognome."
         hints={['membro collega solista e gruppo; il gruppo, per il nome, è una riga di artista.', 'Serve la tabella artista per il gruppo e solista per i dati della persona.']}
-        solution={`SELECT s.nome, s.cognome, m.ruolo, m.dal
-FROM membro m
-JOIN solista s ON s.id_artista = m.id_solista
-JOIN artista g ON g.id_artista = m.id_gruppo
-WHERE g.nome_arte = 'I Fari Spenti'
-ORDER BY m.dal, s.cognome;`} />
+        check={{"k":"r","c":4,"n":4,"o":1,"h":"1xg4ckw2j9n","s":"1dbz55vnhiy","i":"s07-e3"}} />
     ),
     note: ['Quattro righe, compreso Ivo Granelli che è uscito nel 2019 e il suo sostituto. La relazione N:N MEMBRO_DI diventa un join a tre tabelle.'] },
 
@@ -346,26 +355,17 @@ ORDER BY m.dal, s.cognome;`} />
     contenuto: () => (
       <SqlExercise n={4} id="s07-e4" db="suonami"
         text="Mostra i titoli dei brani della playlist «Chill» e la loro posizione, in ordine di posizione."
-        hints={['Partenza: playlist, poi contiene, poi brano con la chiave composta.', 'Il nome della playlist è nel WHERE.']}
-        solution={`SELECT b.titolo, c.posizione
-FROM playlist p
-JOIN contiene c ON c.id_playlist = p.id_playlist
-JOIN brano b ON b.id_album = c.id_album AND b.numero = c.numero
-WHERE p.nome = 'Chill'
-ORDER BY c.posizione;`} />
+        hints={['Partenza: playlist, poi contiene, poi brano.', 'Il nome della playlist è nel WHERE.']}
+        check={{"k":"r","c":2,"n":3,"o":1,"h":"xnu0o7qrn0","s":"1ygdtwdkmg2","i":"s07-e4"}} />
     ),
-    note: ['Tre brani: Gesso, Neon e Libeccio. Chi dimentica l\'uguaglianza su numero ottiene righe di brani che non c\'entrano.'] },
+    note: ['Tre brani: Gesso, Neon e Libeccio. Chi sbaglia la colonna del join ottiene righe di brani che non c\'entrano.'] },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 5: gli artisti senza album',
     contenuto: () => (
       <SqlExercise n={5} id="s07-e5" db="suonami"
         text="Elenca il nome d'arte degli artisti che non hanno nessun album, in ordine alfabetico."
         hints={['LEFT JOIN da artista ad album.', 'Poi si tengono le righe in cui la chiave dell\'album è NULL.']}
-        solution={`SELECT ar.nome_arte
-FROM artista ar
-LEFT JOIN album al ON al.id_artista = ar.id_artista
-WHERE al.id_album IS NULL
-ORDER BY ar.nome_arte;`} />
+        check={{"k":"r","c":1,"n":4,"o":1,"h":"1rzcfd7ecvn","s":"1rzcfd7ecvn","i":"s07-e5"}} />
     ),
     note: ['Quattro artisti. Con un INNER JOIN la query non potrebbe mai trovarli: per i «senza» il LEFT JOIN è l\'unica strada con i soli join.'] },
 
@@ -374,10 +374,7 @@ ORDER BY ar.nome_arte;`} />
       <SqlExercise n={6} id="s07-e6" db="suonami"
         text="Mostra, per i generi che hanno un genere padre che a sua volta ha un padre, il nome del genere, del padre e del nonno."
         hints={['Tre copie della tabella genere, con tre alias.', 'Due condizioni ON: figlio verso padre, padre verso nonno.']}
-        solution={`SELECT f.nome AS genere, p.nome AS padre, n.nome AS nonno
-FROM genere f
-JOIN genere p ON f.genere_padre = p.nome
-JOIN genere n ON p.genere_padre = n.nome;`} />
+        check={{"k":"r","c":3,"n":1,"o":0,"h":"1q8akbg093h","i":"s07-e6"}} />
     ),
     note: ['Un solo risultato: Pop punk, figlio di Punk rock, figlio di Rock. L\'albero ha tre livelli solo in quel ramo.'] },
 
@@ -386,12 +383,7 @@ JOIN genere n ON p.genere_padre = n.nome;`} />
       <SqlExercise n={7} id="s07-e7" db="suonami"
         text="Per i legami creati dal 2026-11-01 in poi, mostra lo username di chi segue, lo username di chi è seguito e la data, dal più recente."
         hints={['La tabella utente serve due volte, con alias diversi.']}
-        solution={`SELECT a.username AS seguace, b.username AS seguito, s.dal
-FROM segue s
-JOIN utente a ON a.id_utente = s.id_seguace
-JOIN utente b ON b.id_utente = s.id_seguito
-WHERE s.dal >= '2026-11-01'
-ORDER BY s.dal DESC;`} />
+        check={{"k":"r","c":3,"n":7,"o":1,"h":"s00nm3tb0y","s":"z9pmgcmf3r","i":"s07-e7"}} />
     ),
     note: ['È lo schema di tutte le query su relazioni ricorsive N:N: una tabella di collegamento e due join verso la stessa tabella.'] },
 

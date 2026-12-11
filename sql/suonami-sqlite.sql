@@ -50,15 +50,23 @@ CREATE TABLE album (
   id_artista  INTEGER NOT NULL REFERENCES artista(id_artista) ON DELETE RESTRICT
 );
 
--- Identificatore esterno: un brano e' identificato dal numero di traccia DENTRO il suo album.
+-- Un brano esiste anche senza un album (singolo, playlist) e puo' stare in piu' album: ha un identificatore interno.
 CREATE TABLE brano (
-  id_album    INTEGER NOT NULL REFERENCES album(id_album) ON DELETE CASCADE,
-  numero      INTEGER NOT NULL CHECK (numero >= 1),
+  id_brano    INTEGER PRIMARY KEY,
   titolo      TEXT NOT NULL,
   durata_sec  INTEGER NOT NULL CHECK (durata_sec > 0),
   esplicito   INTEGER NOT NULL DEFAULT 0 CHECK (esplicito IN (0, 1)),
-  genere      TEXT NOT NULL REFERENCES genere(nome) ON UPDATE CASCADE,
-  PRIMARY KEY (id_album, numero)
+  genere      TEXT NOT NULL REFERENCES genere(nome) ON UPDATE CASCADE
+);
+
+-- N:N tra ALBUM e BRANO con la posizione della traccia. Ogni album ha almeno un brano e ogni brano sta
+-- in almeno un album: la cardinalita' minima (1,N) non si esprime con vincoli di tabella (trigger o applicazione).
+CREATE TABLE comprende (
+  id_album  INTEGER NOT NULL REFERENCES album(id_album) ON DELETE CASCADE,
+  id_brano  INTEGER NOT NULL REFERENCES brano(id_brano) ON DELETE CASCADE,
+  numero    INTEGER NOT NULL CHECK (numero >= 1),
+  PRIMARY KEY (id_album, id_brano),
+  UNIQUE (id_album, numero)       -- in un album due tracce non hanno lo stesso numero
 );
 
 CREATE TABLE utente (
@@ -90,30 +98,27 @@ CREATE TABLE playlist (
   UNIQUE (id_utente, nome)
 );
 
--- N:N con attributi tra PLAYLIST e BRANO (FK composta verso brano).
+-- N:N con attributi tra PLAYLIST e BRANO.
 CREATE TABLE contiene (
   id_playlist    INTEGER NOT NULL REFERENCES playlist(id_playlist) ON DELETE CASCADE,
-  id_album       INTEGER NOT NULL,
-  numero         INTEGER NOT NULL,
+  id_brano       INTEGER NOT NULL REFERENCES brano(id_brano) ON DELETE CASCADE,
   posizione      INTEGER NOT NULL CHECK (posizione >= 1),
   data_aggiunta  TEXT NOT NULL,
-  PRIMARY KEY (id_playlist, id_album, numero),
-  UNIQUE (id_playlist, posizione),
-  FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero) ON DELETE CASCADE
+  PRIMARY KEY (id_playlist, id_brano),
+  UNIQUE (id_playlist, posizione)
 );
 
 -- N:N con attributi tra UTENTE e BRANO.
 CREATE TABLE ascolta (
   id_utente       INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
-  id_album        INTEGER NOT NULL,
-  numero          INTEGER NOT NULL,
+  id_brano        INTEGER NOT NULL REFERENCES brano(id_brano) ON DELETE CASCADE,
   n_ascolti       INTEGER NOT NULL DEFAULT 1 CHECK (n_ascolti >= 1),
   ultimo_ascolto  TEXT NOT NULL,          -- 'AAAA-MM-GG hh:mm:ss'
   mi_piace        INTEGER NOT NULL DEFAULT 0 CHECK (mi_piace IN (0, 1)),
-  PRIMARY KEY (id_utente, id_album, numero),
-  FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero) ON DELETE CASCADE
+  PRIMARY KEY (id_utente, id_brano)
 );
 
 CREATE INDEX idx_album_artista ON album(id_artista);
 CREATE INDEX idx_brano_genere ON brano(genere);
-CREATE INDEX idx_ascolta_brano ON ascolta(id_album, numero);
+CREATE INDEX idx_comprende_brano ON comprende(id_brano);
+CREATE INDEX idx_ascolta_brano ON ascolta(id_brano);

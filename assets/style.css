@@ -1,8 +1,9 @@
 /* ==========================================================================
    style.css — tema scuro caldo condiviso (slide, simulazioni, esercizi, indice).
    File canonico in dbms/assets/: sql/assets/style.css è una copia scritta da scripts/sync-kit.js.
-   Dimensioni in rem: deck.js imposta il font-size della radice per adattare
-   la slide allo schermo (LIM 1366x768 / 1920x1080). Niente CSS "zoom".
+   Dimensioni in rem: la radice scala con la finestra (clamp qui sotto; deck.js la affina per far entrare
+   la slide in altezza). Contenitori in proporzione alla finestra, niente tetti fissi in rem/px.
+   Il limite di riga (ch) sta solo sui blocchi di prosa. Niente CSS "zoom".
    Colori testo verificati: >= 4.5:1 su --bg, --bg-card, --bg-light.
    Per le pagine stampabili usare print.css, non questo file.
    ========================================================================== */
@@ -62,7 +63,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; font-size: clamp(16px, 0.45vw + 10px, 26px); }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font-family: var(--f-text); line-height: var(--lh);
@@ -86,6 +87,9 @@ img, svg { max-width: 100%; }
 .slide { font-size: var(--fs-body); }
 .slide p, .slide li { font-size: var(--fs-body); line-height: var(--lh); }
 .slide p + p { margin-top: .5em; }
+/* Limite di riga solo sulla prosa: lo spazio in più va a diagrammi, tabelle, colonne. */
+.slide p, .slide li { max-width: 75ch; }
+.slide .center p, .slide p.center, .cover p { margin-left: auto; margin-right: auto; }
 .slide ul, .slide ol { padding-left: 1.3em; }
 .slide li + li { margin-top: .25em; }
 .slide-title {
@@ -280,6 +284,11 @@ input[type=range] { width: 100%; min-height: 44px; accent-color: var(--accent); 
 .quiz .opt:disabled { cursor: default; }
 .quiz .opt .lt { font-family: var(--f-mono); color: var(--accent-alt); min-width: 1.4em; }
 .quiz .opt .mk { margin-left: auto; font-weight: 700; padding-left: .6em; }
+/* Risposta scelta ma non ancora corretta (modalità Verifica): bordo spesso, sfondo azzurro leggero, lettera evidenziata e
+   segno «● scelta» (non solo colore). --info-t su mix(--info 16%, --bg-light) resta sopra 7:1. Non tocca .ok/.ko. */
+.quiz .opt[aria-pressed="true"]:not(.ok):not(.ko) { border-color: var(--info); box-shadow: inset 0 0 0 1px var(--info); background: color-mix(in srgb, var(--info) 16%, var(--bg-light)); }
+.quiz .opt[aria-pressed="true"]:not(.ok):not(.ko) .lt { color: var(--on-accent); background: var(--info); border-radius: 4px; text-align: center; font-weight: 700; padding: 0 .25em; }
+.quiz .opt[aria-pressed="true"]:not(.ok):not(.ko)::after { content: "● scelta"; margin-left: auto; padding-left: .6em; font-weight: 700; font-size: var(--fs-xs); color: var(--info-t); white-space: nowrap; align-self: center; }
 .quiz .opt.ok { border-color: var(--success); background: color-mix(in srgb, var(--success) 14%, var(--bg)); }
 .quiz .opt.ok .mk { color: var(--success-t); }
 .quiz .opt.ko { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, var(--bg)); }
@@ -376,9 +385,9 @@ input[type=range] { width: 100%; min-height: 44px; accent-color: var(--accent); 
 .stage {
   position: relative; z-index: 1; height: calc(100vh - var(--topbar) - var(--bottombar) - var(--notes-h));
   height: calc(100dvh - var(--topbar) - var(--bottombar) - var(--notes-h));
-  display: flex; overflow-y: auto; overflow-x: hidden; padding: 0 1.2rem;
+  display: flex; overflow-y: auto; overflow-x: hidden; padding: 0 max(1.2rem, 2.5vw);
 }
-.stage .slide { width: 100%; max-width: var(--slide-max, 72rem); margin: 0 auto auto; padding: 1.1rem 0 .6rem; }
+.stage .slide { width: 100%; max-width: 160rem; margin: 0 auto auto; padding: 1.1rem 0 .6rem; }
 .stage .slide:has(.cover) { margin: auto; }
 .slide-enter { animation: slide-in .22s ease-out; }
 @keyframes slide-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
@@ -412,18 +421,19 @@ input[type=range] { width: 100%; min-height: 44px; accent-color: var(--accent); 
   font-family: var(--f-title); font-weight: 900; font-size: var(--fs-h1); line-height: 1.1;
   background: linear-gradient(135deg, var(--accent), var(--accent-alt)); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.cover p { color: var(--text-dim); max-width: 40rem; }
+.cover p { color: var(--text-dim); max-width: 60ch; }
 
 /* ------------------------------------------------------------ pagine mobile-first (giochi, simulazioni, indice) */
-.page { max-width: 44rem; margin: 0 auto; padding: 0 16px 48px; position: relative; z-index: 1; }
-.page.wide { max-width: 72rem; }
-.page-head { position: sticky; top: 0; z-index: 50; background: rgba(21,18,15,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); margin: 0 -16px 16px; padding: 6px 16px; display: flex; align-items: center; gap: 12px; }
+.page { width: min(92vw, 160rem); margin: 0 auto; padding: 0 0 3rem; position: relative; z-index: 1; }
+.page.wide { width: min(92vw, 160rem); }
+.page-head { position: sticky; top: 0; z-index: 50; background: rgba(21,18,15,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); margin: 0 -4vw 1rem; padding: 6px 4vw; display: flex; align-items: center; gap: 12px; }
 .page-head a { color: var(--text-dim); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; white-space: nowrap; }
 .page-head a:hover { color: var(--text); text-decoration: underline; }
 .page-head h1 { font-family: var(--f-title); font-size: 18px; color: var(--accent); margin: 0; line-height: 1.2; }
 .page h2 { font-family: var(--f-title); font-size: 1.5rem; color: var(--accent); margin: 1.2rem 0 .5rem; }
 .page p, .page li { font-size: 1.05rem; color: var(--text-dim); }
 .page p + p { margin-top: .5em; }
+.page p, .page li { max-width: 80ch; }
 .page .sim { margin-top: 1rem; }
 .page .btn-row { display: flex; flex-wrap: wrap; gap: .6rem; }
 .page { font-size: 1.05rem; }

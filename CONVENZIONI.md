@@ -18,10 +18,15 @@ I componenti comuni sono descritti in `../dbms/CONVENZIONI.md`; qui sotto ciò c
 
 - Tutto l'SQL è **eseguibile**: `SqlRunner{db, sql, id, title, showSchema, readOnly, queryOnly, maxRows, height}`.
   `Code` solo per comandi di shell (`sqlite3`, `mysql`, `mysqldump`).
-- Esercizi: `SqlExercise{n, id, db, text, hints[], solution}`. Il risultato dello studente si confronta con quello della
-  soluzione (ordine ignorato salvo ORDER BY nella soluzione; nomi delle colonne ignorati).
-- `solution` ed `expected` hanno il valore tra apici singoli, doppi o backtick, **senza `${...}`**: li legge la regex di
-  `tests/sql.test.js`. Una soluzione senza righe in uscita è ammessa solo con `vuoto: true` vicino.
+- Esercizi: `SqlExercise{n, id, db, text, hints[], check}`. Il risultato dello studente si confronta con l'**impronta**
+  del risultato atteso (`check`, un oggetto JSON `{"k":"r"|"s", ..., "i": id}`): la query di soluzione non è mai nella pagina.
+  Ordine ignorato salvo ORDER BY nella soluzione; nomi delle colonne ignorati.
+- Le soluzioni stanno in `docente/soluzioni.json` (voci `{chiave: "<file>#<id>", file, id, db, sql, text, vuoto}`) e in
+  `docente/soluzioni-esercizi.md` (vista leggibile). Nuovo esercizio: nella pagina `check={{"k":"r","i":"<id>"}}` (o `check: {...}`
+  nell'oggetto di `esercizi/index.html`), la voce in `soluzioni.json`, poi `node scripts/impronte.js`. Una soluzione senza
+  righe in uscita è ammessa solo con `"vuoto": true` nella voce.
+- `tests/sql.test.js` vieta `solution`/`expected` e «Mostra soluzione» nelle pagine servite; con `docente/` presente esegue
+  ogni soluzione e confronta l'impronta, senza il file avvisa e salta (CI).
 - `db` sceglie il database del seed: `suonami` (predefinito), `biblioteca`, `torneo`, `carpooling`, `vuoto`.
   Ogni database usato richiede il suo `../assets/db/<nome>.js` nell'head.
 - Differenze di dialetto: solo con `MySQLDiff{sqlite, mysql, note}`, mai in una slide a parte scritta a mano.
@@ -31,14 +36,14 @@ I componenti comuni sono descritti in `../dbms/CONVENZIONI.md`; qui sotto ciò c
 
 ## Esercizi svolti e sfide
 
-Un esercizio *svolto* (anche guidato, a passi) mostra la soluzione in slide: è ammesso, si chiama "Esercizio svolto" e usa `Esercizio`.
-Una *sfida* non ha mai la soluzione in slide, note, pagine pubbliche o codice servito: la soluzione sta in `docente/` (non versionata).
-In caso di dubbio, se la soluzione è visibile al pubblico l'esercizio è svolto e va chiamato così.
+Gli esercizi SQL (`SqlExercise`, raccolta `esercizi/`) non mostrano mai la soluzione in slide, note, pagine pubbliche o codice
+servito: la soluzione sta in `docente/` (non versionata, come in `../dbms`) e la pagina tiene solo l'impronta del risultato.
+Un esercizio *svolto* non SQL (concettuale, a passi, con `Esercizio`) può mostrare la soluzione e si chiama "Esercizio svolto".
 
 ## Regole di contenuto
 
 Italiano corretto con accenti · testi passati con la skill `kb:testi-umani` · nessun riferimento cronologico ·
-esempi e numeri verificati eseguendo la query su Suonami · nessuna soluzione delle sfide in slide, note o pagine
+esempi e numeri verificati eseguendo la query su Suonami · nessuna soluzione degli esercizi in slide, note o pagine
 pubbliche (stanno in `docente/`, esclusa da git) · note per chi parla su ogni slide · `node tests/verifica.js` a 0 errori
 e `node --test tests/sql.test.js` verde.
 
@@ -52,7 +57,8 @@ e `node --test tests/sql.test.js` verde.
 ```
 npm install && npx playwright install chromium
 node scripts/genera-seed.js                rigenera assets/db/*.js da sql/*.sql
-node --test tests/sql.test.js              seed, esecutore e soluzioni degli esercizi
+node --test tests/sql.test.js              seed, esecutore, impronte e (se c'è docente/) soluzioni degli esercizi
+node scripts/impronte.js [--check]         ricalcola o verifica i check delle pagine
 node tests/verifica.js                     tutte le pagine
 node tests/verifica.js modello index       solo i percorsi che contengono questi testi
 ```

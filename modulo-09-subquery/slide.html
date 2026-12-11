@@ -68,10 +68,10 @@ ORDER BY durata_sec DESC;`} />
           sql={`SELECT titolo, anno
 FROM album
 WHERE anno = (SELECT MAX(anno) FROM album);`} />
-        <Box type="warn" title="LIMIT 1 taglia i pareggi">ORDER BY anno DESC LIMIT 1 restituirebbe un solo album, ma gli album dell'anno più recente sono due.</Box>
+        <Box type="warn" title="LIMIT 1 taglia i pareggi">ORDER BY anno DESC LIMIT 1 restituirebbe un solo album, ma gli album dell'anno più recente sono tre.</Box>
       </div>
     ),
-    note: ['Due album sono usciti nell\'ultimo anno presente nei dati: Asincrono e Luce fredda. Con LIMIT 1 se ne perderebbe uno.',
+    note: ['Tre album sono usciti nell\'ultimo anno presente nei dati: Asincrono, Luce fredda e Il meglio di Lara Vento. Con LIMIT 1 se ne perderebbero due.',
            'Nelle tracce d\'esame «il più...» va quasi sempre letto come «tutti quelli che hanno il valore massimo». La subquery rispetta i pareggi.'] },
 
   { sezione: 'Subquery', titolo: 'IN: appartenere a un elenco',
@@ -84,7 +84,7 @@ WHERE id_artista IN (SELECT id_artista
                      WHERE anno >= 2024);`} />
     ),
     note: ['La subquery produce l\'elenco degli id degli artisti con un album dal 2024 in poi. La query esterna tiene gli artisti presenti nell\'elenco.',
-           'Si ottengono sei artisti. Lo stesso risultato si ottiene con un JOIN, ma qui l\'artista non ha bisogno delle colonne dell\'album: IN esprime meglio l\'intenzione.'] },
+           'Si ottengono sette artisti. Lo stesso risultato si ottiene con un JOIN, ma qui l\'artista non ha bisogno delle colonne dell\'album: IN esprime meglio l\'intenzione.'] },
 
   { sezione: 'Subquery', titolo: 'NOT IN e i NULL',
     contenuto: () => (
@@ -127,11 +127,10 @@ WHERE EXISTS (SELECT 1
 FROM brano b
 WHERE NOT EXISTS (SELECT 1
                   FROM ascolta a
-                  WHERE a.id_album = b.id_album
-                    AND a.numero   = b.numero);`} />
+                  WHERE a.id_brano = b.id_brano);`} />
     ),
     note: ['Diciotto brani non compaiono mai in ascolta. È la domanda «chi non ha...» e la risposta sicura è NOT EXISTS.',
-           'La condizione di correlazione ha due parti perché la chiave del brano è composta.',
+           'La condizione di correlazione lega ogni riga di ascolta al brano della query esterna con id_brano.',
            'Con i JOIN la stessa domanda richiede un LEFT JOIN e un controllo IS NULL: funziona, ma si legge peggio.'] },
 
   { sezione: 'Correlate', titolo: 'Subquery correlata: il brano preferito di ogni utente',
@@ -140,7 +139,7 @@ WHERE NOT EXISTS (SELECT 1
         sql={`SELECT u.username, b.titolo, a.n_ascolti
 FROM ascolta a
 JOIN utente u ON u.id_utente = a.id_utente
-JOIN brano b  ON b.id_album = a.id_album AND b.numero = a.numero
+JOIN brano b  ON b.id_brano = a.id_brano
 WHERE a.n_ascolti = (SELECT MAX(a2.n_ascolti)
                      FROM ascolta a2
                      WHERE a2.id_utente = a.id_utente)
@@ -171,17 +170,17 @@ ORDER BY t.totale DESC;`} />
   { sezione: 'Subquery', titolo: 'Confrontare coppie di colonne',
     contenuto: () => (
       <div className="stack">
-        <SqlRunner id="s09-coppia" db="suonami" title="brani con un mi piace" maxRows={5}
-          sql={`SELECT titolo
-FROM brano
-WHERE (id_album, numero) IN (SELECT id_album, numero
-                             FROM ascolta
-                             WHERE mi_piace = 1);`} />
-        <p className="small muted">La chiave di <code>brano</code> ha due colonne: si confrontano insieme, come una coppia.</p>
+        <SqlRunner id="s09-coppia" db="suonami" title="album con anno e tipo di quelli di Lara Vento" maxRows={5}
+          sql={`SELECT titolo, anno, tipo
+FROM album
+WHERE (anno, tipo) IN (SELECT anno, tipo
+                       FROM album
+                       WHERE id_artista = 1);`} />
+        <p className="small muted">Due colonne si confrontano insieme, come una coppia: serve lo stesso anno <em>e</em> lo stesso tipo.</p>
       </div>
     ),
     note: ['Il confronto tra coppie funziona in SQLite e in MySQL. Evita la doppia condizione nell\'EXISTS quando basta sapere se la coppia compare nell\'elenco.',
-           'Sono 16 i brani che hanno ricevuto almeno un mi piace.'] },
+           'Escono tre album: i due di Lara Vento e Corto circuito, uscito nello stesso anno (2022) e dello stesso tipo di Venti contrari.'] },
 
   { sezione: 'Subquery', titolo: 'ANY e ALL: confrontare con tutto un elenco',
     contenuto: () => (
@@ -215,17 +214,16 @@ ORDER BY durata_sec DESC;`} />
           sql={`SELECT p.nome
 FROM playlist p
 WHERE NOT EXISTS (
-  SELECT 1 FROM brano b
-  WHERE b.id_album = 11
+  SELECT 1 FROM comprende cp
+  WHERE cp.id_album = 11
     AND NOT EXISTS (
       SELECT 1 FROM contiene c
       WHERE c.id_playlist = p.id_playlist
-        AND c.id_album = b.id_album
-        AND c.numero   = b.numero));`} />
+        AND c.id_brano = cp.id_brano));`} />
       </div>
     ),
     note: ['SQL non ha un operatore «per ogni». Si riformula la frase: la playlist contiene tutti i brani dell\'album se non esiste un brano dell\'album che la playlist non contiene.',
-           'Da qui il doppio NOT EXISTS. Si legge dall\'interno: il brano b manca dalla playlist p? Se nessun brano manca, la playlist passa.',
+           'Da qui il doppio NOT EXISTS. Si legge dall\'interno: il brano cp dell\'album manca dalla playlist p? Se nessun brano manca, la playlist passa.',
            'Risultato: Estate 2026, l\'unica che contiene entrambi i brani dell\'album Mareggiata.'] },
 
   { sezione: 'Divisione', titolo: 'La divisione con COUNT',
@@ -235,10 +233,11 @@ WHERE NOT EXISTS (
           sql={`SELECT p.nome
 FROM playlist p
 JOIN contiene c ON c.id_playlist = p.id_playlist
-WHERE c.id_album = 11
+JOIN comprende cp ON cp.id_brano = c.id_brano
+WHERE cp.id_album = 11
 GROUP BY p.id_playlist, p.nome
 HAVING COUNT(*) = (SELECT COUNT(*)
-                   FROM brano
+                   FROM comprende
                    WHERE id_album = 11);`} />
         <Box type="tip" title="Quale scegliere">Il conteggio è più corto da scrivere. Il doppio NOT EXISTS è più generale e non dipende da chiavi senza duplicati.</Box>
       </div>
@@ -328,9 +327,7 @@ JOIN playlist p
       <SqlExercise n={1} id="s09-es1" db="suonami"
         text="Titolo e durata dei brani più corti della durata media di tutti i brani."
         hints={['La soglia è una subquery scalare.']}
-        solution={`SELECT titolo, durata_sec
-FROM brano
-WHERE durata_sec < (SELECT AVG(durata_sec) FROM brano);`} />
+        check={{"k":"r","c":2,"n":21,"o":0,"h":"4hohrk0ui7","i":"s09-es1"}} />
     ),
     note: ['Il primo è una subquery scalare, il secondo un NOT EXISTS: i due strumenti di base.',
            'Il risultato del secondo è di 6 utenti. Chi usa NOT IN con la subquery su ascolta ottiene lo stesso risultato perché la colonna non ha NULL, ma conviene abituarsi a NOT EXISTS.'] },
@@ -340,9 +337,7 @@ WHERE durata_sec < (SELECT AVG(durata_sec) FROM brano);`} />
       <SqlExercise n={2} id="s09-es2" db="suonami"
         text="Username degli utenti che non hanno mai ascoltato nessun brano."
         hints={['Per ogni utente cerchi se esiste una riga in ascolta.', 'NOT EXISTS, con la condizione sull\'utente.']}
-        solution={`SELECT u.username
-FROM utente u
-WHERE NOT EXISTS (SELECT 1 FROM ascolta a WHERE a.id_utente = u.id_utente);`} />
+        check={{"k":"r","c":1,"n":6,"o":0,"h":"1650m2g0yb2","i":"s09-es2"}} />
     ),
     note: ['Il primo è una subquery scalare, il secondo un NOT EXISTS: i due strumenti di base.',
            'Il risultato del secondo è di 6 utenti. Chi usa NOT IN con la subquery su ascolta ottiene lo stesso risultato perché la colonna non ha NULL, ma conviene abituarsi a NOT EXISTS.'] },
@@ -352,13 +347,8 @@ WHERE NOT EXISTS (SELECT 1 FROM ascolta a WHERE a.id_utente = u.id_utente);`} />
     contenuto: () => (
       <SqlExercise n={3} id="s09-es3" db="suonami"
         text="Per ogni album, il titolo dell'album e il titolo del suo brano più lungo (se due brani hanno la stessa durata massima, mostrali entrambi)."
-        hints={['Subquery correlata: il massimo della durata nello stesso album.']}
-        solution={`SELECT a.titolo AS album, b.titolo AS brano
-FROM album a
-JOIN brano b ON b.id_album = a.id_album
-WHERE b.durata_sec = (SELECT MAX(b2.durata_sec)
-                    FROM brano b2
-                    WHERE b2.id_album = a.id_album);`} />
+        hints={['Subquery correlata: il massimo della durata nello stesso album (i brani dell\'album si leggono da comprende).']}
+        check={{"k":"r","c":2,"n":22,"o":0,"h":"mapld2phvr","i":"s09-es3"}} />
     ),
     note: ['Il 3 è il «massimo per gruppo», il 4 una query sulla relazione ricorsiva dei generi.',
            'Per il 4 si ottengono nove generi. Chi usa NOT IN senza escludere i NULL ottiene zero righe: ricollegarsi alla slide sulla trappola.'] },
@@ -368,9 +358,7 @@ WHERE b.durata_sec = (SELECT MAX(b2.durata_sec)
       <SqlExercise n={4} id="s09-es4" db="suonami"
         text="Nome dei generi che non hanno sottogeneri."
         hints={['Serve un NOT EXISTS sulla stessa tabella genere, con due alias.', 'Il sottogenere ha genere_padre uguale al nome del genere.']}
-        solution={`SELECT g.nome
-FROM genere g
-WHERE NOT EXISTS (SELECT 1 FROM genere f WHERE f.genere_padre = g.nome);`} />
+        check={{"k":"r","c":1,"n":9,"o":0,"h":"18gmkafikh6","i":"s09-es4"}} />
     ),
     note: ['Il 3 è il «massimo per gruppo», il 4 una query sulla relazione ricorsiva dei generi.',
            'Per il 4 si ottengono nove generi. Chi usa NOT IN senza escludere i NULL ottiene zero righe: ricollegarsi alla slide sulla trappola.'] },
@@ -381,16 +369,7 @@ WHERE NOT EXISTS (SELECT 1 FROM genere f WHERE f.genere_padre = g.nome);`} />
       <SqlExercise n={5} id="s09-es5" db="suonami"
         text="Nome delle playlist che contengono tutti i brani dell'album con id 18."
         hints={['Divisione: o doppio NOT EXISTS, o confronto tra conteggi.', 'L\'album ha due brani.']}
-        solution={`SELECT p.nome
-FROM playlist p
-WHERE NOT EXISTS (
-  SELECT 1 FROM brano b
-  WHERE b.id_album = 18
-    AND NOT EXISTS (
-      SELECT 1 FROM contiene c
-      WHERE c.id_playlist = p.id_playlist
-      AND c.id_album = b.id_album
-      AND c.numero   = b.numero));`} />
+        check={{"k":"r","c":1,"n":1,"o":0,"h":"13w89uye9mm","i":"s09-es5"}} />
     ),
     note: ['Il 5 è la divisione, con una sola playlist che soddisfa la condizione: Jazz per il prof.',
            'Il 6 combina EXCEPT e IN. Su MySQL anteriore alla 8.0.31 si risolverebbe con due condizioni, una IN e una NOT EXISTS.'] },
@@ -400,11 +379,7 @@ WHERE NOT EXISTS (
       <SqlExercise n={6} id="s09-es6" db="suonami"
         text="Username degli utenti che hanno almeno una playlist ma non hanno mai ascoltato nessun brano."
         hints={['Due insiemi di id da sottrarre: EXCEPT.', 'Poi si passa dall\'id allo username.']}
-        solution={`SELECT username
-FROM utente
-WHERE id_utente IN (SELECT id_utente FROM playlist
-                  EXCEPT
-                  SELECT id_utente FROM ascolta);`} />
+        check={{"k":"r","c":1,"n":3,"o":0,"h":"26q7dt0zrdl","i":"s09-es6"}} />
     ),
     note: ['Il 5 è la divisione, con una sola playlist che soddisfa la condizione: Jazz per il prof.',
            'Il 6 combina EXCEPT e IN. Su MySQL anteriore alla 8.0.31 si risolverebbe con due condizioni, una IN e una NOT EXISTS.'] },
@@ -415,12 +390,7 @@ WHERE id_utente IN (SELECT id_utente FROM playlist
       <SqlExercise n={7} id="s09-es7" db="suonami"
         text="Titolo e durata dei brani più lunghi di almeno uno dei brani del genere Rock (in MySQL: durata_sec > ANY). Ordina per durata decrescente e, a parità, per titolo."
         hints={['«Più lungo di almeno uno» vuol dire più lungo del più corto.', 'La subquery scalare calcola il MIN della durata dei brani Rock.']}
-        solution={`SELECT titolo, durata_sec
-FROM brano
-WHERE durata_sec > (SELECT MIN(durata_sec)
-                    FROM brano
-                    WHERE genere = 'Rock')
-ORDER BY durata_sec DESC, titolo;`} />
+        check={{"k":"r","c":2,"n":8,"o":1,"h":"14ds2tf1l1k","s":"1dnu7wxpv7x","i":"s09-es7"}} />
     ),
     note: ['Il 7 è il gemello di ANY della slide: ANY diventa MIN, ALL diventa MAX. Sono 8 i brani che superano i 238 secondi del Rock più corto.',
            'Chi scrive > ALL o > ANY in SQLite riceve un errore di sintassi: serve la forma con MIN o MAX.'] },

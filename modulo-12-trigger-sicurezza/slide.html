@@ -170,7 +170,8 @@ WHERE s.id_artista IS NULL AND g.id_artista IS NULL;`} />
     ),
     note: ['Differenza tra esclusività (si controlla sull\'inserimento della figlia, basta guardare l\'altra figlia) e totalità (manca qualcosa, e il momento in cui manca dura finché non si inserisce la figlia).',
            'Con le transazioni (modulo 5) si inseriscono padre e figlia insieme; la verifica controlla poi lo stato finale. È il motivo per cui l\'esercizio 4 usa la stessa query.',
-           'Il LEFT JOIN con IS NULL è l\'anti-join già visto: chi non ha corrispondenza né in solista né in gruppo.'] },
+           'Il LEFT JOIN con IS NULL è l\'anti-join già visto: chi non ha corrispondenza né in solista né in gruppo.',
+           'Lo stesso vale per il minimo (1,N) di COMPRENDE: «ogni brano sta in almeno un album» non è un vincolo di tabella. Si controlla con un trigger o con la stessa query a fine inserimento: i brani senza riga in comprende.'] },
 
   { sezione: 'Trigger', titolo: 'Un trigger che reagisce a un aggiornamento',
     contenuto: () => (
@@ -182,14 +183,14 @@ WHEN NEW.n_ascolti > 10 AND NEW.mi_piace = 0
 BEGIN
   UPDATE ascolta SET mi_piace = 1
   WHERE id_utente = NEW.id_utente
-    AND id_album = NEW.id_album AND numero = NEW.numero;
+    AND id_brano = NEW.id_brano;
 END;
 
 UPDATE ascolta SET n_ascolti = n_ascolti + 1
-WHERE id_utente = 1 AND id_album = 9 AND numero = 1;
+WHERE id_utente = 1 AND id_brano = 20;
 
 SELECT n_ascolti, mi_piace FROM ascolta
-WHERE id_utente = 1 AND id_album = 9 AND numero = 1;`} />
+WHERE id_utente = 1 AND id_brano = 20;`} />
       </div>
     ),
     note: ['L\'utente 1 ha ascoltato "Neon" 10 volte senza mettere mi piace. Con l\'aggiornamento arriva a 11 e il trigger gli mette il cuore.',
@@ -347,7 +348,7 @@ $st->execute([':utente' => $_GET['utente']]);`} />
         <SqlRunner db="suonami" id="s12-pragma" title="PRAGMA utili" maxRows={6}
           sql={`PRAGMA foreign_keys;
 PRAGMA table_info(brano);
-PRAGMA foreign_key_list(brano);
+PRAGMA foreign_key_list(comprende);
 PRAGMA integrity_check;`} />
         <p className="small muted">foreign_keys vale 1 se le chiavi esterne sono attive; foreign_key_check elenca le righe che le violano.</p>
       </div>
@@ -362,13 +363,7 @@ PRAGMA integrity_check;`} />
         <SqlExercise n={1} id="s12-es1" db="suonami"
           text="Crea il trigger solista_non_gruppo, che impedisce di inserire in solista un artista che è già un gruppo. Poi mostra con una SELECT il suo nome in sqlite_master."
           hints={['Il trigger è BEFORE INSERT ON solista e controlla la tabella gruppo.', 'Per il messaggio usa SELECT RAISE(ABORT, \'...\').']}
-          solution={`CREATE TRIGGER solista_non_gruppo
-BEFORE INSERT ON solista
-WHEN EXISTS (SELECT 1 FROM gruppo WHERE id_artista = NEW.id_artista)
-BEGIN
-  SELECT RAISE(ABORT, 'Un artista non può essere solista e gruppo');
-END;
-SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'solista_non_gruppo';`} />
+          check={{"k":"r","c":1,"n":1,"o":0,"h":"19qcmpm85lx","i":"s12-es1"}} />
       </div>
     ),
     note: ['Dopo l\'esercizio, nella stessa finestra, chi vuole prova un INSERT su solista con id_artista 17 (I Fari Spenti è un gruppo): deve fallire.',
@@ -380,21 +375,7 @@ SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'solista_non_gr
         <SqlExercise n={2} id="s12-es2" db="suonami"
           text="Crea la tabella log_album (id_log INTEGER PRIMARY KEY, id_album, vecchio_titolo, nuovo_titolo) e un trigger che, quando cambia il titolo di un album, ci scrive i due titoli. Cambia poi il titolo dell'album 6 in 'Brina (singolo)' e mostra id_album, vecchio_titolo, nuovo_titolo del log."
           hints={['AFTER UPDATE OF titolo ON album, con WHEN OLD.titolo <> NEW.titolo.', 'Nel corpo c\'è un INSERT INTO log_album con OLD e NEW.']}
-          solution={`CREATE TABLE log_album (
-  id_log INTEGER PRIMARY KEY,
-  id_album INTEGER NOT NULL,
-  vecchio_titolo TEXT,
-  nuovo_titolo TEXT
-);
-CREATE TRIGGER registra_titolo
-AFTER UPDATE OF titolo ON album
-WHEN OLD.titolo <> NEW.titolo
-BEGIN
-  INSERT INTO log_album (id_album, vecchio_titolo, nuovo_titolo)
-  VALUES (OLD.id_album, OLD.titolo, NEW.titolo);
-END;
-UPDATE album SET titolo = 'Brina (singolo)' WHERE id_album = 6;
-SELECT id_album, vecchio_titolo, nuovo_titolo FROM log_album;`} />
+          check={{"k":"r","c":3,"n":1,"o":0,"h":"26nmtahtsx1","i":"s12-es2"}} />
       </div>
     ),
     note: ['Risultato atteso: una riga con id_album 6, vecchio titolo Brina e nuovo titolo Brina (singolo).',
@@ -404,15 +385,12 @@ SELECT id_album, vecchio_titolo, nuovo_titolo FROM log_album;`} />
     contenuto: () => (
       <div className="stack">
         <SqlExercise n={3} id="s12-es3" db="suonami"
-          text="Spegni le chiavi esterne, inserisci in brano una riga con id_album 99 (album che non esiste), numero 1, titolo 'Fantasma', durata 100, esplicito 0, genere 'Pop'. Poi usa il PRAGMA che elenca le violazioni."
+          text="Spegni le chiavi esterne, inserisci in comprende una riga con id_album 99 (album che non esiste), id_brano 1 e numero 1. Poi usa il PRAGMA che elenca le violazioni."
           hints={['PRAGMA foreign_keys = OFF; poi un normale INSERT.', 'Il PRAGMA da usare comincia con foreign_key_...']}
-          solution={`PRAGMA foreign_keys = OFF;
-INSERT INTO brano (id_album, numero, titolo, durata_sec, esplicito, genere)
-VALUES (99, 1, 'Fantasma', 100, 0, 'Pop');
-PRAGMA foreign_key_check;`} />
+          check={{"k":"r","c":4,"n":1,"o":0,"h":"1jfcmjnt7qy","i":"s12-es3"}} />
       </div>
     ),
-    note: ['Il risultato indica la tabella (brano), la riga, la tabella padre (album) e quale chiave esterna è violata.',
+    note: ['Il risultato indica la tabella (comprende), la riga, la tabella padre (album) e quale chiave esterna è violata.',
            'Messaggio da portare via: se si importano dati con le chiavi esterne spente, il controllo si fa dopo. Un database con righe orfane funziona finché nessuno le cerca.'] },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 4: verificare la totalità',
@@ -421,11 +399,7 @@ PRAGMA foreign_key_check;`} />
         <SqlExercise n={4} id="s12-es4" db="suonami"
           text="Inserisci l'artista 'Senza ruolo' (paese 'IT'), poi scrivi la query che trova gli artisti che non sono né solisti né gruppi (colonne id_artista, nome_arte)."
           hints={['La query della slide sulla totalità fa al caso tuo.', 'In alternativa usa due NOT IN sulle tabelle solista e gruppo.']}
-          solution={`INSERT INTO artista (nome_arte, paese) VALUES ('Senza ruolo', 'IT');
-SELECT a.id_artista, a.nome_arte
-FROM artista a
-WHERE a.id_artista NOT IN (SELECT id_artista FROM solista)
-  AND a.id_artista NOT IN (SELECT id_artista FROM gruppo);`} />
+          check={{"k":"r","c":2,"n":1,"o":0,"h":"2g9qmhcwr7t","i":"s12-es4"}} />
       </div>
     ),
     note: ['Risultato atteso: una riga, l\'artista appena inserito con id 25.',

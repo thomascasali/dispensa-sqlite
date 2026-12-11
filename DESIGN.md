@@ -45,7 +45,8 @@ esercizi/  quiz/                  esercizi eseguibili; quiz per lezione (domande
 sql/                              script scaricabili dei casi di studio (SQLite, MySQL, dati)
 scripts/genera-seed.js            sql/*.sql -> assets/db/*.js ; scripts/revisione.js (copia)
 tests/verifica.js (copia)  tests/sql.test.js  tests/runner-vetrina.html
-docente/                          PRIVATO (.gitignore): soluzioni delle sfide non svolte
+docente/                          PRIVATO (.gitignore): soluzioni degli esercizi (soluzioni.json, soluzioni-esercizi.md)
+scripts/impronte.js               docente/soluzioni.json -> check (impronte) delle pagine
 ```
 
 ## Deploy

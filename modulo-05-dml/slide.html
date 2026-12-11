@@ -97,16 +97,16 @@ SELECT nome, genere_padre FROM genere ORDER BY rowid DESC LIMIT 4;`} />
         <SqlRunner db="suonami" title="INSERT ... SELECT" id="s05-insert3" maxRows={5} sql={`INSERT INTO playlist (id_playlist, nome, pubblica, data_creazione, id_utente)
 VALUES (13, 'Nove vite', 1, '2026-12-01', 1);
 
-INSERT INTO contiene (id_playlist, id_album, numero, posizione, data_aggiunta)
-SELECT 13, id_album, numero, numero, '2026-12-01'
-FROM brano
+INSERT INTO contiene (id_playlist, id_brano, posizione, data_aggiunta)
+SELECT 13, id_brano, numero, '2026-12-01'
+FROM comprende
 WHERE id_album = 3;
 
 SELECT * FROM contiene WHERE id_playlist = 13;`} />
       </div>
     ),
-    note: ['La SELECT produce quattro righe, una per brano. Le colonne dell\'elenco devono essere quante e dello stesso tipo di quelle della tabella di destinazione.',
-           'Come posizione si riusa il numero di traccia, che dentro un album è già unico: così il vincolo UNIQUE su playlist e posizione è rispettato.'] },
+    note: ['La SELECT legge comprende e produce quattro righe, una per brano. Le colonne dell\'elenco devono essere quante e dello stesso tipo di quelle della tabella di destinazione.',
+           'Come posizione si riusa il numero di traccia, che dentro un album è già unico (lo garantisce UNIQUE su comprende): così il vincolo UNIQUE su playlist e posizione è rispettato.'] },
 
   { sezione: 'Vincoli', titolo: 'Violare i vincoli: leggere l\'errore',
     contenuto: () => (
@@ -125,9 +125,9 @@ SELECT * FROM contiene WHERE id_playlist = 13;`} />
         <SqlRunner db="suonami" title="UPDATE" id="s05-update1" sql={`UPDATE utente SET piano = 'premium' WHERE username = 'sofia04';
 
 UPDATE ascolta SET n_ascolti = n_ascolti + 1
-WHERE id_utente = 1 AND id_album = 9 AND numero = 1;
+WHERE id_utente = 1 AND id_brano = 20;
 
-SELECT id_utente, id_album, numero, n_ascolti FROM ascolta WHERE id_utente = 1 AND id_album = 9;`} />
+SELECT id_utente, id_brano, n_ascolti FROM ascolta WHERE id_utente = 1 AND id_brano IN (20, 21);`} />
       </div>
     ),
     note: ['Il primo UPDATE tocca una riga sola: l\'utente sofia04. Il messaggio sotto l\'editor dice quante righe sono state modificate: è il primo controllo da fare.',
@@ -184,13 +184,13 @@ SELECT (SELECT count(*) FROM playlist WHERE id_utente = 3) AS playlist,
     contenuto: () => (
       <div className="stack">
         <p className="small">Un ascolto nuovo si inserisce; se l&apos;utente aveva già ascoltato il brano, si incrementa il contatore. Esegui due volte per vederlo salire.</p>
-        <SqlRunner db="suonami" title="UPSERT" id="s05-upsert" sql={`INSERT INTO ascolta (id_utente, id_album, numero, n_ascolti, ultimo_ascolto, mi_piace)
-VALUES (1, 9, 1, 1, '2026-12-01 18:30:00', 0)
-ON CONFLICT (id_utente, id_album, numero)
+        <SqlRunner db="suonami" title="UPSERT" id="s05-upsert" sql={`INSERT INTO ascolta (id_utente, id_brano, n_ascolti, ultimo_ascolto, mi_piace)
+VALUES (1, 20, 1, '2026-12-01 18:30:00', 0)
+ON CONFLICT (id_utente, id_brano)
 DO UPDATE SET n_ascolti = n_ascolti + 1, ultimo_ascolto = excluded.ultimo_ascolto;
 
-SELECT * FROM ascolta WHERE id_utente = 1 AND id_album = 9;`} />
-        <MySQLDiff sqlite={'ON CONFLICT (id_utente, id_album, numero)\nDO UPDATE SET n_ascolti = n_ascolti + 1,\n  ultimo_ascolto = excluded.ultimo_ascolto;'}
+SELECT * FROM ascolta WHERE id_utente = 1 AND id_brano = 20;`} />
+        <MySQLDiff sqlite={'ON CONFLICT (id_utente, id_brano)\nDO UPDATE SET n_ascolti = n_ascolti + 1,\n  ultimo_ascolto = excluded.ultimo_ascolto;'}
           mysql={'ON DUPLICATE KEY UPDATE n_ascolti = n_ascolti + 1,\n  ultimo_ascolto = VALUES(ultimo_ascolto);'}
           note="MySQL non nomina le colonne del conflitto: scatta su qualunque chiave primaria o UNIQUE violata. excluded.colonna diventa VALUES(colonna)." />
       </div>
@@ -223,7 +223,7 @@ UPDATE contiene SET posizione = 1  WHERE id_playlist = 3 AND posizione = 2;
 UPDATE contiene SET posizione = 2  WHERE id_playlist = 3 AND posizione = 99;
 COMMIT;
 
-SELECT posizione, id_album, numero FROM contiene WHERE id_playlist = 3 ORDER BY posizione;`} />
+SELECT posizione, id_brano FROM contiene WHERE id_playlist = 3 ORDER BY posizione;`} />
         <MySQLDiff sqlite={'BEGIN;\n...\nCOMMIT;'} mysql={'START TRANSACTION;\n...\nCOMMIT;'}
           note="In MySQL l'autocommit è attivo: ogni istruzione fuori da una transazione è subito definitiva. START TRANSACTION (o BEGIN) lo sospende fino a COMMIT o ROLLBACK." />
       </div>
@@ -236,8 +236,7 @@ SELECT posizione, id_album, numero FROM contiene WHERE id_playlist = 3 ORDER BY 
       <SqlExercise n={1} id="s05-e1" db="suonami"
         text="Registra l'utente nuova.voce, email nuova.voce@example.org, nato il 2008-04-12, iscritto il 2026-12-01, con piano studenti. L'id lo assegna il database."
         hints={['Elenca le colonne dopo il nome della tabella, senza id_utente.']}
-        solution={`INSERT INTO utente (username, email, data_nascita, data_iscrizione, piano)
-VALUES ('nuova.voce', 'nuova.voce@example.org', '2008-04-12', '2026-12-01', 'studenti');`} />
+        check={{"k":"s","t":{"album":{"c":"1urnym8wksv","n":21,"h":"1cgcx6fudk3"},"artista":{"c":"nm90a73k28","n":24,"h":"qxioh5btx2"},"ascolta":{"c":"2drfum9nwil","n":41,"h":"xrxpwphowx"},"brano":{"c":"16orlug52nv","n":42,"h":"19138n5mtca"},"comprende":{"c":"711qjrf5so","n":45,"h":"28a01qmc19q"},"contiene":{"c":"2awgljhq3ft","n":38,"h":"1g9l5zq8jc1"},"genere":{"c":"2e71ffbzvdd","n":14,"h":"11svbt7ig9k"},"gruppo":{"c":"1o3ievc9mt2","n":8,"h":"17j153p31om"},"membro":{"c":"94mgjloa9g","n":14,"h":"m3w4m92m36"},"playlist":{"c":"24uvaw66yd7","n":12,"h":"8pvtyo5wb"},"segue":{"c":"1lsubmbmqyg","n":32,"h":"2f0rmv7qte3"},"solista":{"c":"ud61tyakqz","n":16,"h":"tark83axhy"},"utente":{"c":"6gsg6otf0p","n":26,"h":"1k7a9av5klo"}},"a":"hbdlxza0f3","i":"s05-e1"}} />
     ),
     note: ['Il confronto controlla lo stato finale della tabella, quindi vale qualunque ordine delle colonne.', 'Errori frequenti: dimenticare gli apici sulle date o scrivere un piano che il CHECK non ammette.'] },
 
@@ -246,20 +245,16 @@ VALUES ('nuova.voce', 'nuova.voce@example.org', '2008-04-12', '2026-12-01', 'stu
       <SqlExercise n={2} id="s05-e2" db="suonami"
         text="Porta al piano premium tutti gli utenti con piano studenti che si sono iscritti prima del 2022-01-01."
         hints={['Le date sono testo nel formato AAAA-MM-GG: si confrontano con < come i numeri.', 'Due condizioni nel WHERE, unite da AND.']}
-        solution={`UPDATE utente SET piano = 'premium'
-WHERE piano = 'studenti' AND data_iscrizione < '2022-01-01';`} />
+        check={{"k":"s","t":{"album":{"c":"1urnym8wksv","n":21,"h":"1cgcx6fudk3"},"artista":{"c":"nm90a73k28","n":24,"h":"qxioh5btx2"},"ascolta":{"c":"2drfum9nwil","n":41,"h":"xrxpwphowx"},"brano":{"c":"16orlug52nv","n":42,"h":"19138n5mtca"},"comprende":{"c":"711qjrf5so","n":45,"h":"28a01qmc19q"},"contiene":{"c":"2awgljhq3ft","n":38,"h":"1g9l5zq8jc1"},"genere":{"c":"2e71ffbzvdd","n":14,"h":"11svbt7ig9k"},"gruppo":{"c":"1o3ievc9mt2","n":8,"h":"17j153p31om"},"membro":{"c":"94mgjloa9g","n":14,"h":"m3w4m92m36"},"playlist":{"c":"24uvaw66yd7","n":12,"h":"8pvtyo5wb"},"segue":{"c":"1lsubmbmqyg","n":32,"h":"2f0rmv7qte3"},"solista":{"c":"ud61tyakqz","n":16,"h":"tark83axhy"},"utente":{"c":"6gsg6otf0p","n":25,"h":"1wytdu1krjx"}},"a":"hbdlxza0f3","i":"s05-e2"}} />
     ),
     note: ['Il formato ISO delle date fa sì che il confronto tra stringhe coincida con quello tra date.', 'Conviene provare prima con una SELECT: quanti utenti sono? La risposta attesa è tre.'] },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 3: una playlist da una query',
     contenuto: () => (
       <SqlExercise n={3} id="s05-e3" db="suonami"
-        text="Crea la playlist 13 «Notti di jazz» (pubblica, creata il 2026-12-01, dell'utente 21). Poi copiaci con una sola INSERT ... SELECT tutti i brani dell'album 18: posizione uguale al numero di traccia, data_aggiunta 2026-12-01."
-        hints={['Prima la playlist, poi le righe di contiene: la chiave esterna lo pretende.', 'Nella SELECT le costanti (13 e la data) si scrivono come colonne.']}
-        solution={`INSERT INTO playlist (id_playlist, nome, pubblica, data_creazione, id_utente)
-VALUES (13, 'Notti di jazz', 1, '2026-12-01', 21);
-INSERT INTO contiene (id_playlist, id_album, numero, posizione, data_aggiunta)
-SELECT 13, id_album, numero, numero, '2026-12-01' FROM brano WHERE id_album = 18;`} />
+        text="Crea la playlist 13 «Notti di jazz» (pubblica, creata il 2026-12-01, dell'utente 21). Poi copiaci con una sola INSERT ... SELECT tutti i brani dell'album 18 (si leggono da comprende): posizione uguale al numero di traccia, data_aggiunta 2026-12-01."
+        hints={['Prima la playlist, poi le righe di contiene: la chiave esterna lo pretende.', 'I brani di un album sono in comprende, con il numero di traccia.', 'Nella SELECT le costanti (13 e la data) si scrivono come colonne.']}
+        check={{"k":"s","t":{"album":{"c":"1urnym8wksv","n":21,"h":"1cgcx6fudk3"},"artista":{"c":"nm90a73k28","n":24,"h":"qxioh5btx2"},"ascolta":{"c":"2drfum9nwil","n":41,"h":"xrxpwphowx"},"brano":{"c":"16orlug52nv","n":42,"h":"19138n5mtca"},"comprende":{"c":"711qjrf5so","n":45,"h":"28a01qmc19q"},"contiene":{"c":"2awgljhq3ft","n":40,"h":"2eeg3fpfa4"},"genere":{"c":"2e71ffbzvdd","n":14,"h":"11svbt7ig9k"},"gruppo":{"c":"1o3ievc9mt2","n":8,"h":"17j153p31om"},"membro":{"c":"94mgjloa9g","n":14,"h":"m3w4m92m36"},"playlist":{"c":"24uvaw66yd7","n":13,"h":"htotq4g82q"},"segue":{"c":"1lsubmbmqyg","n":32,"h":"2f0rmv7qte3"},"solista":{"c":"ud61tyakqz","n":16,"h":"tark83axhy"},"utente":{"c":"6gsg6otf0p","n":25,"h":"23dicdd0490"}},"a":"hbdlxza0f3","i":"s05-e3"}} />
     ),
     note: ['Due istruzioni, in quest\'ordine. Se si invertono, la seconda fallisce con un errore di chiave esterna.', 'L\'album 18 ha due brani, quindi la playlist ne avrà due.'] },
 
@@ -268,19 +263,16 @@ SELECT 13, id_album, numero, numero, '2026-12-01' FROM brano WHERE id_album = 18
       <SqlExercise n={4} id="s05-e4" db="suonami"
         text="Elimina dalla tabella segue tutti i legami creati prima del 2026-03-01."
         hints={['La colonna con la data si chiama dal.']}
-        solution={`DELETE FROM segue WHERE dal < '2026-03-01';`} />
+        check={{"k":"s","t":{"album":{"c":"1urnym8wksv","n":21,"h":"1cgcx6fudk3"},"artista":{"c":"nm90a73k28","n":24,"h":"qxioh5btx2"},"ascolta":{"c":"2drfum9nwil","n":41,"h":"xrxpwphowx"},"brano":{"c":"16orlug52nv","n":42,"h":"19138n5mtca"},"comprende":{"c":"711qjrf5so","n":45,"h":"28a01qmc19q"},"contiene":{"c":"2awgljhq3ft","n":38,"h":"1g9l5zq8jc1"},"genere":{"c":"2e71ffbzvdd","n":14,"h":"11svbt7ig9k"},"gruppo":{"c":"1o3ievc9mt2","n":8,"h":"17j153p31om"},"membro":{"c":"94mgjloa9g","n":14,"h":"m3w4m92m36"},"playlist":{"c":"24uvaw66yd7","n":12,"h":"8pvtyo5wb"},"segue":{"c":"1lsubmbmqyg","n":26,"h":"1cwlby2mjhk"},"solista":{"c":"ud61tyakqz","n":16,"h":"tark83axhy"},"utente":{"c":"6gsg6otf0p","n":25,"h":"23dicdd0490"}},"a":"hbdlxza0f3","i":"s05-e4"}} />
     ),
     note: ['Si può controllare l\'effetto con una SELECT prima e dopo. Le righe cancellate sono sei.', 'Chi scrive DELETE FROM segue senza WHERE svuota la tabella: il confronto lo segnala come diverso.'] },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 5: un ascolto in più',
     contenuto: () => (
       <SqlExercise n={5} id="s05-e5" db="suonami"
-        text="L'utente 3 ascolta di nuovo «Estuario» (album 5, traccia 2) il 2026-12-01 alle 09:00:00, senza mettere «mi piace». Scrivi un'unica istruzione che inserisca l'ascolto se non c'è e, se c'è già, aumenti n_ascolti di uno e aggiorni ultimo_ascolto."
+        text="L'utente 3 ascolta di nuovo «Estuario» (brano 13) il 2026-12-01 alle 09:00:00, senza mettere «mi piace». Scrivi un'unica istruzione che inserisca l'ascolto se non c'è e, se c'è già, aumenti n_ascolti di uno e aggiorni ultimo_ascolto."
         hints={['Parti da un INSERT con n_ascolti uguale a 1.', 'Poi ON CONFLICT con la chiave primaria di ascolta e DO UPDATE SET.']}
-        solution={`INSERT INTO ascolta (id_utente, id_album, numero, n_ascolti, ultimo_ascolto, mi_piace)
-VALUES (3, 5, 2, 1, '2026-12-01 09:00:00', 0)
-ON CONFLICT (id_utente, id_album, numero)
-DO UPDATE SET n_ascolti = n_ascolti + 1, ultimo_ascolto = excluded.ultimo_ascolto;`} />
+        check={{"k":"s","t":{"album":{"c":"1urnym8wksv","n":21,"h":"1cgcx6fudk3"},"artista":{"c":"nm90a73k28","n":24,"h":"qxioh5btx2"},"ascolta":{"c":"2drfum9nwil","n":41,"h":"rkbv00clhr"},"brano":{"c":"16orlug52nv","n":42,"h":"19138n5mtca"},"comprende":{"c":"711qjrf5so","n":45,"h":"28a01qmc19q"},"contiene":{"c":"2awgljhq3ft","n":38,"h":"1g9l5zq8jc1"},"genere":{"c":"2e71ffbzvdd","n":14,"h":"11svbt7ig9k"},"gruppo":{"c":"1o3ievc9mt2","n":8,"h":"17j153p31om"},"membro":{"c":"94mgjloa9g","n":14,"h":"m3w4m92m36"},"playlist":{"c":"24uvaw66yd7","n":12,"h":"8pvtyo5wb"},"segue":{"c":"1lsubmbmqyg","n":32,"h":"2f0rmv7qte3"},"solista":{"c":"ud61tyakqz","n":16,"h":"tark83axhy"},"utente":{"c":"6gsg6otf0p","n":25,"h":"23dicdd0490"}},"a":"hbdlxza0f3","i":"s05-e5"}} />
     ),
     note: ['L\'utente 3 aveva già ascoltato Estuario trentatré volte: dopo l\'esercizio deve risultare 34.', 'Il caso opposto, un brano mai ascoltato, passa dalla parte INSERT dello stesso comando.'] },
 

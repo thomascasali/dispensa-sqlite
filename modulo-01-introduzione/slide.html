@@ -158,13 +158,13 @@ USE suonami;`}
     contenuto: () => (
       <div className="stack">
         <ER model={window.CASO.suonami.concettuale} height={470} caption="Schema E/R di Suonami" />
-        <div className="row"><Chip>24 artisti</Chip><Chip color="info">20 album</Chip><Chip color="info">42 brani</Chip><Chip color="success">25 utenti</Chip><Chip color="success">12 playlist</Chip></div>
+        <div className="row"><Chip>24 artisti</Chip><Chip color="info">21 album</Chip><Chip color="info">42 brani</Chip><Chip color="success">25 utenti</Chip><Chip color="success">12 playlist</Chip></div>
       </div>
     ),
     note: ['Tutte le lezioni usano Suonami: artisti (solisti o gruppi), album, brani, generi ad albero, utenti che si seguono, playlist e ascolti.',
            'I dati sono inventati. Lo schema completo e la sua costruzione sono nella dispensa DBMS, modulo 7.'] },
 
-  { sezione: 'Il caso di studio', titolo: 'Le dodici tabelle di Suonami',
+  { sezione: 'Il caso di studio', titolo: 'Le tredici tabelle di Suonami',
     contenuto: () => (
       <div className="stack">
         <Rel tables={window.CASO.suonami.logico.tabelle} />
@@ -174,7 +174,7 @@ USE suonami;`}
       </div>
     ),
     note: ['Questo è lo schema logico che verrà trasformato in SQL: chiave primaria sottolineata, chiavi esterne in corsivo, con le frecce verso la tabella riferita.',
-           'Da tenere sott\'occhio: brano ha la chiave composta (id_album, numero), e contiene e ascolta puntano a quella coppia.'] },
+           'Da tenere sott\'occhio: comprende collega album e brano con il numero di traccia, e contiene e ascolta puntano a brano con id_brano.'] },
 
   { sezione: 'Prime istruzioni', titolo: 'Scrivere SQL: le prime regole',
     contenuto: () => (
@@ -240,7 +240,7 @@ SELECT count(*) AS ascolti_rimasti FROM ascolta;`} />
       <SqlExercise n={1} id="s01-es1" db="suonami"
         text="Quanti utenti ci sono nella piattaforma? Scrivi una query che restituisce il numero di righe della tabella utente."
         hints={['Per contare le righe esiste la funzione count.', 'count(*) conta tutte le righe della tabella indicata dopo FROM.']}
-        solution={`SELECT count(*) FROM utente;`} />
+        check={{"k":"r","c":1,"n":1,"o":0,"h":"2527mocqyri","i":"s01-es1"}} />
     ),
     note: 'Prima verifica: si scrive una query, si preme Esegui e l\'esecutore dice se il risultato coincide con quello atteso. I suggerimenti si aprono uno alla volta.' },
 
@@ -249,7 +249,7 @@ SELECT count(*) AS ascolti_rimasti FROM ascolta;`} />
       <SqlExercise n={2} id="s01-es2" db="suonami" maxRows={5}
         text="Mostra tutte le colonne e tutte le righe della tabella genere. Poi guarda la colonna genere_padre: che cosa c'è nelle righe dei generi principali?"
         hints={['Per tutte le colonne si usa l\'asterisco.']}
-        solution={`SELECT * FROM genere;`} />
+        check={{"k":"r","c":3,"n":14,"o":0,"h":"11svbt7ig9k","i":"s01-es2"}} />
     ),
     note: 'Si legge una tabella intera. Nel risultato la colonna genere_padre ha alcuni valori NULL: sono i generi radice (Pop, Rock, Hip hop, Elettronica, Jazz), cioè cinque. Il NULL si approfondisce nella lezione sulle interrogazioni.' },
 
@@ -259,7 +259,7 @@ SELECT count(*) AS ascolti_rimasti FROM ascolta;`} />
         text="La query seguente ha un errore di sintassi. Esegui, leggi il messaggio, correggi: devi ottenere l'elenco di tutti gli album."
         hints={['Il messaggio indica la parola vicino alla quale SQLite si è fermato.']}
         sql={`SELEC * FROM album;`}
-        solution={`SELECT * FROM album;`} />
+        check={{"k":"r","c":5,"n":21,"o":0,"h":"1cgcx6fudk3","i":"s01-es3"}} />
     ),
     note: 'L\'errore è una parola chiave scritta male. Il messaggio nomina proprio la parola sbagliata: la lezione è che si legge, non si indovina.' },
 

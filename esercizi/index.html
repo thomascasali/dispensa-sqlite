@@ -42,500 +42,287 @@ Deck.imposta({ corso: 'sql' });
 
 const ESERCIZI = [
   { n: 1, livello: 1, argomento: 'select', db: 'suonami',
-    solution: `SELECT nome_arte, paese FROM artista WHERE paese <> 'IT' ORDER BY nome_arte;`,
+    check: {"k":"r","c":2,"n":2,"o":1,"h":"tesclh4gc7","s":"tesclh4gc7","i":"es-1"},
     text: "Elenca nome d'arte e paese degli artisti che non sono italiani (paese diverso da 'IT'), in ordine di nome d'arte.",
     hints: ["Il confronto di disuguaglianza si scrive <> oppure !=."] },
   { n: 2, livello: 1, argomento: 'select', db: 'suonami',
-    solution: `SELECT titolo, durata_sec FROM brano WHERE esplicito = 1 ORDER BY durata_sec DESC;`,
+    check: {"k":"r","c":2,"n":6,"o":1,"h":"wy9s7aba7u","s":"1f3fn394kdm","i":"es-2"},
     text: "Elenca titolo e durata in secondi dei brani espliciti, dal più lungo al più breve.",
     hints: ["esplicito vale 0 oppure 1."] },
   { n: 3, livello: 1, argomento: 'select', db: 'suonami',
-    solution: `SELECT username, data_iscrizione FROM utente WHERE piano = 'premium' AND data_iscrizione < '2023-01-01' ORDER BY data_iscrizione;`,
+    check: {"k":"r","c":2,"n":4,"o":1,"h":"13hqr1v2nd8","s":"1d8a8nso67c","i":"es-3"},
     text: "Elenca username e data di iscrizione degli utenti con piano premium iscritti prima del 1 gennaio 2023, dal più vecchio iscritto.",
     hints: ["Le date sono testi AAAA-MM-GG: si confrontano come stringhe."] },
   { n: 4, livello: 1, argomento: 'select', db: 'suonami',
-    solution: `SELECT titolo, anno FROM album WHERE tipo IN ('EP', 'singolo') ORDER BY anno DESC, titolo;`,
+    check: {"k":"r","c":2,"n":8,"o":1,"h":"tnz72rx362","s":"tm2z5otvdq","i":"es-4"},
     text: "Elenca titolo e anno degli album che sono EP o singoli, dal più recente.",
     hints: ["Usa IN con i due valori."] },
   { n: 5, livello: 1, argomento: 'select', db: 'suonami',
-    solution: `SELECT titolo FROM brano WHERE titolo LIKE '%mare%' ORDER BY titolo;`,
+    check: {"k":"r","c":1,"n":2,"o":1,"h":"27yxoyp6z7e","s":"27yxoyp6z7e","i":"es-5"},
     text: "Elenca i titoli dei brani il cui titolo contiene la sequenza «mare», in ordine alfabetico.",
     hints: ["Il carattere % sta per qualsiasi sequenza di caratteri."] },
   { n: 6, livello: 1, argomento: 'select', db: 'suonami',
-    solution: `SELECT titolo, durata_sec FROM brano ORDER BY durata_sec, titolo LIMIT 3;`,
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"vuiws9onsy","s":"vuiws9onsy","i":"es-6"},
     text: "Mostra i tre brani più brevi: titolo e durata.",
     hints: ["ORDER BY crescente e LIMIT 3."] },
   { n: 7, livello: 2, argomento: 'join', db: 'suonami',
-    solution: `SELECT al.titolo, al.anno, ar.nome_arte
-FROM album al JOIN artista ar ON ar.id_artista = al.id_artista
-WHERE al.anno > 2020
-ORDER BY al.anno, al.titolo;`,
+    check: {"k":"r","c":3,"n":13,"o":1,"h":"2efzwa21l8d","s":"19jhdnghxfz","i":"es-7"},
     text: "Elenca titolo, anno e nome d'arte dell'artista degli album usciti dopo il 2020, per anno e poi titolo.",
     hints: ["Il join usa id_artista, presente in entrambe le tabelle."] },
   { n: 8, livello: 2, argomento: 'join', db: 'suonami',
-    solution: `SELECT c.posizione, b.titolo
-FROM playlist p
-JOIN contiene c ON c.id_playlist = p.id_playlist
-JOIN brano b ON b.id_album = c.id_album AND b.numero = c.numero
-WHERE p.nome = 'Studio matto'
-ORDER BY c.posizione;`,
+    check: {"k":"r","c":2,"n":2,"o":1,"h":"1rv57dtd5sc","s":"1rv57dtd5sc","i":"es-8"},
     text: "Mostra posizione e titolo dei brani della playlist «Studio matto», in ordine di posizione.",
-    hints: ["Il brano ha una chiave di due colonne: nel join servono tutte e due."] },
+    hints: ["Il percorso è playlist, contiene, brano: contiene porta id_brano."] },
   { n: 9, livello: 2, argomento: 'join', db: 'suonami',
-    solution: `SELECT u.username
-FROM utente u LEFT JOIN playlist p ON p.id_utente = u.id_utente
-WHERE p.id_playlist IS NULL
-ORDER BY u.username;`,
+    check: {"k":"r","c":1,"n":14,"o":1,"h":"28g69zmdp4o","s":"28g69zmdp4o","i":"es-9"},
     text: "Elenca gli username degli utenti che non hanno creato nessuna playlist, in ordine alfabetico.",
     hints: ["LEFT JOIN e poi IS NULL su una colonna dell'altra tabella."] },
   { n: 10, livello: 2, argomento: 'join', db: 'suonami',
-    solution: `SELECT ar.nome_arte AS gruppo, s.nome, s.cognome, m.ruolo
-FROM membro m
-JOIN artista ar ON ar.id_artista = m.id_gruppo
-JOIN solista s ON s.id_artista = m.id_solista
-WHERE m.al IS NULL
-ORDER BY ar.nome_arte, s.cognome;`,
+    check: {"k":"r","c":4,"n":12,"o":1,"h":"2aiyns4vhy4","s":"188ivzvftu7","i":"es-10"},
     text: "Elenca i membri ancora in carica dei gruppi: nome d'arte del gruppo, nome e cognome del solista, ruolo. Ordina per gruppo e cognome.",
     hints: ["Un membro è in carica se la colonna al è NULL."] },
   { n: 11, livello: 2, argomento: 'join', db: 'suonami',
-    solution: `SELECT g.nome AS genere, p.nome AS padre
-FROM genere g JOIN genere p ON p.nome = g.genere_padre
-ORDER BY p.nome, g.nome;`,
+    check: {"k":"r","c":2,"n":9,"o":1,"h":"2ahk69tajew","s":"22ne83uaqte","i":"es-11"},
     text: "Per ogni genere che ha un genere padre mostra nome e nome del padre (colonne genere, padre), in ordine di padre e genere.",
     hints: ["È un self-join: la tabella genere compare due volte con alias diversi."] },
   { n: 12, livello: 2, argomento: 'join', db: 'suonami',
-    solution: `SELECT u.username AS seguace, s.dal
-FROM segue s
-JOIN utente u ON u.id_utente = s.id_seguace
-JOIN utente t ON t.id_utente = s.id_seguito
-WHERE t.username = 'tommaso.g'
-ORDER BY s.dal;`,
+    check: {"k":"r","c":2,"n":4,"o":1,"h":"bbsr1fw9w9","s":"6ryj1onxj","i":"es-12"},
     text: "Mostra chi segue «tommaso.g» (colonna seguace) e da quando (colonna dal), in ordine di data.",
     hints: ["Servono due join su utente: uno per chi segue e uno per chi è seguito."] },
   { n: 13, livello: 2, argomento: 'aggregati', db: 'suonami',
-    solution: `SELECT genere, COUNT(*) AS brani FROM brano GROUP BY genere ORDER BY brani DESC, genere;`,
+    check: {"k":"r","c":2,"n":14,"o":1,"h":"78nh0q8g38","s":"1bqs6mq9ing","i":"es-13"},
     text: "Conta i brani per genere (colonne genere, brani), dal genere con più brani; a parità in ordine alfabetico.",
     hints: ["GROUP BY genere."] },
   { n: 14, livello: 2, argomento: 'aggregati', db: 'suonami',
-    solution: `SELECT al.tipo, ROUND(AVG(b.durata_sec), 1) AS durata_media
-FROM album al JOIN brano b ON b.id_album = al.id_album
-GROUP BY al.tipo
-ORDER BY al.tipo;`,
-    text: "Per ogni tipo di album (album, EP, singolo) calcola la durata media dei brani in secondi, arrotondata a un decimale (colonne tipo, durata_media).",
-    hints: ["Il tipo è nella tabella album, la durata in brano."] },
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"25ncay19rua","s":"25ncay19rua","i":"es-14"},
+    text: "Per ogni tipo di album (album, EP, singolo) calcola la durata media delle tracce in secondi, arrotondata a un decimale (colonne tipo, durata_media). Un brano che sta in due album conta due volte.",
+    hints: ["Il tipo è nella tabella album, la durata in brano: si passa da comprende."] },
   { n: 15, livello: 2, argomento: 'aggregati', db: 'suonami',
-    solution: `SELECT al.titolo, COUNT(*) AS brani
-FROM album al JOIN brano b ON b.id_album = al.id_album
-GROUP BY al.id_album, al.titolo
-HAVING COUNT(*) >= 3
-ORDER BY brani DESC, al.titolo;`,
+    check: {"k":"r","c":2,"n":5,"o":1,"h":"1s8an9ev5la","s":"g9nds141ob","i":"es-15"},
     text: "Elenca gli album con almeno 3 brani: titolo e numero di brani (colonne titolo, brani), dal più ricco; a parità per titolo.",
-    hints: ["Filtro su un conteggio: HAVING."] },
+    hints: ["Filtro su un conteggio: HAVING.", "I brani di un album sono le righe di comprende."] },
   { n: 16, livello: 2, argomento: 'aggregati', db: 'suonami',
-    solution: `SELECT piano, COUNT(*) AS utenti FROM utente GROUP BY piano ORDER BY utenti DESC, piano;`,
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"1cx139kwjis","s":"16l0wqasuqo","i":"es-16"},
     text: "Conta gli utenti per piano (colonne piano, utenti), dal piano con più utenti.",
     hints: ["COUNT(*) con GROUP BY piano."] },
-  { n: 17, livello: 2, argomento: 'aggregati', db: 'suonami',
-    solution: `SELECT ar.nome_arte, SUM(a.n_ascolti) AS ascolti
-FROM ascolta a
-JOIN album al ON al.id_album = a.id_album
-JOIN artista ar ON ar.id_artista = al.id_artista
-GROUP BY ar.id_artista, ar.nome_arte
-ORDER BY ascolti DESC
-LIMIT 3;`,
+  { n: 17, livello: 3, argomento: 'aggregati', db: 'suonami',
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"phq86ji43g","s":"1bpwbc1md0l","i":"es-17"},
     text: "Calcola gli ascolti totali per artista e mostra i primi tre (colonne nome_arte, ascolti).",
-    hints: ["Da ascolta si arriva all'artista passando per album."] },
+    hints: ["Da ascolta si arriva all'artista passando per comprende e album.", "Un brano può stare in più album dello stesso artista: se lo conti due volte, gli ascolti raddoppiano. Prima si ricavano le coppie (brano, artista) senza ripetizioni."] },
   { n: 18, livello: 2, argomento: 'aggregati', db: 'suonami',
-    solution: `SELECT u.username, COUNT(*) AS seguiti
-FROM segue s JOIN utente u ON u.id_utente = s.id_seguace
-GROUP BY u.id_utente, u.username
-HAVING COUNT(*) > 2
-ORDER BY seguiti DESC, u.username;`,
+    check: {"k":"r","c":2,"n":2,"o":1,"h":"1khlceqfjfj","s":"1khlceqfjfj","i":"es-18"},
     text: "Quanti utenti segue ciascun utente che segue qualcuno? (colonne username, seguiti). Mostra solo chi ne segue più di 2, dal maggiore.",
     hints: ["Si raggruppa per id_seguace."] },
   { n: 19, livello: 3, argomento: 'subquery', db: 'suonami',
-    solution: `SELECT b.titolo
-FROM brano b
-WHERE NOT EXISTS (SELECT 1 FROM ascolta a WHERE a.id_album = b.id_album AND a.numero = b.numero)
-ORDER BY b.titolo;`,
+    check: {"k":"r","c":1,"n":18,"o":1,"h":"2empz3h3fw7","s":"2empz3h3fw7","i":"es-19"},
     text: "Elenca i titoli dei brani che nessun utente ha mai ascoltato, in ordine alfabetico.",
     hints: ["NOT EXISTS con una subquery correlata sulla chiave del brano."] },
   { n: 20, livello: 3, argomento: 'subquery', db: 'suonami',
-    solution: `SELECT titolo, durata_sec
-FROM brano
-WHERE durata_sec > (SELECT AVG(durata_sec) FROM brano)
-ORDER BY durata_sec DESC;`,
+    check: {"k":"r","c":2,"n":21,"o":1,"h":"sxx6gg3hef","s":"f13n7m4mp","i":"es-20"},
     text: "Elenca titolo e durata dei brani più lunghi della durata media di tutti i brani, dal più lungo.",
     hints: ["La media si calcola in una subquery scalare."] },
   { n: 21, livello: 3, argomento: 'subquery', db: 'suonami',
-    solution: `SELECT DISTINCT u.username
-FROM ascolta a
-JOIN utente u ON u.id_utente = a.id_utente
-JOIN album al ON al.id_album = a.id_album
-JOIN artista ar ON ar.id_artista = al.id_artista
-WHERE ar.nome_arte = 'Kappa Nove' AND a.mi_piace = 1
-ORDER BY u.username;`,
+    check: {"k":"r","c":1,"n":2,"o":1,"h":"129kedi4mpn","s":"129kedi4mpn","i":"es-21"},
     text: "Elenca gli username degli utenti che hanno messo «mi piace» ad almeno un brano di «Kappa Nove», in ordine alfabetico, senza ripetizioni.",
     hints: ["DISTINCT evita di ripetere lo stesso utente per più brani."] },
   { n: 22, livello: 3, argomento: 'subquery', db: 'suonami',
-    solution: `SELECT nome_arte FROM artista
-WHERE id_artista NOT IN (SELECT id_artista FROM album)
-ORDER BY nome_arte;`,
+    check: {"k":"r","c":1,"n":4,"o":1,"h":"1rzcfd7ecvn","s":"1rzcfd7ecvn","i":"es-22"},
     text: "Elenca i nomi d'arte degli artisti che non hanno pubblicato nessun album, in ordine alfabetico.",
     hints: ["NOT IN è sicuro qui perché album.id_artista non è mai NULL."] },
   { n: 23, livello: 3, argomento: 'subquery', db: 'suonami',
-    solution: `SELECT u.username, COUNT(*) AS brani
-FROM ascolta a JOIN utente u ON u.id_utente = a.id_utente
-GROUP BY u.id_utente, u.username
-HAVING COUNT(*) > (SELECT AVG(n) FROM (SELECT COUNT(*) AS n FROM ascolta GROUP BY id_utente))
-ORDER BY brani DESC, u.username;`,
+    check: {"k":"r","c":2,"n":6,"o":1,"h":"2bdoo7q8axh","s":"99mvep7l8b","i":"es-23"},
     text: "Elenca username e numero di brani diversi ascoltati (colonne username, brani) per gli utenti che ne hanno ascoltati più della media per utente (calcolata su chi ha almeno un ascolto), dal maggiore.",
     hints: ["La media si calcola su una tabella derivata che contiene un conteggio per utente."] },
   { n: 24, livello: 3, argomento: 'viste', db: 'suonami',
-    solution: `CREATE VIEW brani_lunghi AS
-SELECT titolo, durata_sec FROM brano WHERE durata_sec > 240;
-SELECT * FROM brani_lunghi ORDER BY durata_sec DESC;`,
+    check: {"k":"r","c":2,"n":8,"o":1,"h":"14ds2tf1l1k","s":"1dnu7wxpv7x","i":"es-24"},
     text: "Crea la vista brani_lunghi con titolo e durata dei brani oltre i 240 secondi, poi leggila in ordine di durata decrescente.",
     hints: ["CREATE VIEW nome AS SELECT ...; poi una SELECT sulla vista."] },
   { n: 25, livello: 3, argomento: 'viste', db: 'suonami',
-    solution: `WITH RECURSIVE sotto(nome, livello) AS (
-  SELECT nome, 0 FROM genere WHERE nome = 'Pop'
-  UNION ALL
-  SELECT g.nome, s.livello + 1 FROM genere g JOIN sotto s ON g.genere_padre = s.nome
-)
-SELECT nome, livello FROM sotto ORDER BY livello, nome;`,
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"wijwokv2no","s":"n654d894ni","i":"es-25"},
     text: "Con una CTE ricorsiva elenca il genere «Pop» e tutti i suoi sottogeneri con il livello (colonne nome, livello), in ordine di livello e nome.",
     hints: ["Il caso base è il genere Pop con livello 0."] },
   { n: 26, livello: 3, argomento: 'viste', db: 'suonami',
-    solution: `SELECT titolo_album, brano, durata_sec FROM (
-  SELECT al.titolo AS titolo_album, b.titolo AS brano, b.durata_sec,
-         RANK() OVER (PARTITION BY b.id_album ORDER BY b.durata_sec DESC) AS pos
-  FROM brano b JOIN album al ON al.id_album = b.id_album
-) WHERE pos = 1
-ORDER BY titolo_album, brano;`,
+    check: {"k":"r","c":3,"n":22,"o":1,"h":"222ukpknh5k","s":"222ukpknh5k","i":"es-26"},
     text: "Per ogni album mostra il brano più lungo (colonne titolo_album, brano, durata_sec), in ordine di titolo dell'album e poi di brano. Se due brani dello stesso album hanno la stessa durata massima, mostrali entrambi. Usa una window function.",
-    hints: ["RANK() assegna la stessa posizione ai pari merito, ROW_NUMBER() no.", "RANK() OVER (PARTITION BY id_album ORDER BY durata_sec DESC) e filtro sulla posizione 1 in una query esterna."] },
+    hints: ["RANK() assegna la stessa posizione ai pari merito, ROW_NUMBER() no.", "I brani di un album sono in comprende: RANK() OVER (PARTITION BY id_album ORDER BY durata_sec DESC) e filtro sulla posizione 1 in una query esterna."] },
   { n: 27, livello: 3, argomento: 'dml', db: 'suonami',
-    solution: `INSERT INTO utente (username, email, data_nascita, data_iscrizione, piano)
-VALUES ('nuovo_utente', 'nuovo@example.org', '2008-01-15', '2026-12-01', 'free');
-SELECT username, piano FROM utente WHERE username = 'nuovo_utente';`,
+    check: {"k":"r","c":2,"n":1,"o":0,"h":"1kkavzidsk6","i":"es-27"},
     text: "Inserisci l'utente 'nuovo_utente' (email 'nuovo@example.org', nata il '2008-01-15', iscritto il '2026-12-01', piano free) e poi mostra username e piano di quell'utente.",
     hints: ["L'id_utente si assegna da solo: non indicarlo."] },
   { n: 28, livello: 3, argomento: 'dml', db: 'suonami',
-    solution: `UPDATE utente SET piano = 'premium' WHERE piano = 'studenti' AND data_nascita < '2006-01-01';
-SELECT COUNT(*) AS premium FROM utente WHERE piano = 'premium';`,
+    check: {"k":"r","c":1,"n":1,"o":0,"h":"28xku2383lc","i":"es-28"},
     text: "Porta al piano premium tutti gli utenti con piano studenti nati prima del 2006, poi conta gli utenti premium (colonna premium).",
     hints: ["UPDATE con due condizioni nel WHERE."] },
   { n: 29, livello: 3, argomento: 'dml', db: 'suonami',
-    solution: `DELETE FROM playlist WHERE pubblica = 0;
-SELECT (SELECT COUNT(*) FROM playlist) AS playlist, (SELECT COUNT(*) FROM contiene) AS voci;`,
+    check: {"k":"r","c":2,"n":1,"o":0,"h":"u7q303dzzo","i":"es-29"},
     text: "Elimina le playlist private e conta le playlist rimaste e le righe rimaste in contiene (colonne playlist, voci).",
     hints: ["Le voci di contiene delle playlist eliminate spariscono da sole: ON DELETE CASCADE."] },
   { n: 30, livello: 3, argomento: 'dml', db: 'suonami',
-    solution: `INSERT INTO ascolta (id_utente, id_album, numero, n_ascolti, ultimo_ascolto)
-VALUES (1, 9, 1, 1, '2026-12-01 10:00:00')
-ON CONFLICT (id_utente, id_album, numero)
-DO UPDATE SET n_ascolti = n_ascolti + 1, ultimo_ascolto = excluded.ultimo_ascolto;
-SELECT n_ascolti FROM ascolta WHERE id_utente = 1 AND id_album = 9 AND numero = 1;`,
-    text: "L'utente 1 ascolta ancora il brano (album 9, numero 1): aggiungi un ascolto con un UPSERT (INSERT ... ON CONFLICT DO UPDATE) e mostra n_ascolti di quella riga.",
+    check: {"k":"r","c":1,"n":1,"o":0,"h":"rgrb25u64u","i":"es-30"},
+    text: "L'utente 1 ascolta ancora il brano 20 («Neon»): aggiungi un ascolto con un UPSERT (INSERT ... ON CONFLICT DO UPDATE) e mostra n_ascolti di quella riga.",
     hints: ["ON CONFLICT indica le colonne della chiave primaria; excluded contiene i valori che si tentava di inserire."] },
   { n: 31, livello: 3, argomento: 'ddl', db: 'suonami',
-    solution: `CREATE TABLE concerto (
-  id_concerto INTEGER PRIMARY KEY,
-  id_artista INTEGER NOT NULL REFERENCES artista(id_artista),
-  luogo TEXT NOT NULL,
-  data TEXT NOT NULL,
-  prezzo REAL CHECK (prezzo >= 0)
-);
-INSERT INTO concerto (id_artista, luogo, data, prezzo) VALUES (1, 'Rimini', '2027-06-20', 25);
-SELECT id_concerto, id_artista, luogo, data, prezzo FROM concerto;`,
+    check: {"k":"r","c":5,"n":1,"o":0,"h":"bu8f5p6b8x","i":"es-31"},
     text: "Crea la tabella concerto (id_concerto INTEGER PRIMARY KEY, id_artista INTEGER NOT NULL con chiave esterna verso artista, luogo TEXT NOT NULL, data TEXT NOT NULL, prezzo REAL con controllo prezzo >= 0). Inserisci un concerto dell'artista 1 e leggi la tabella.",
     hints: ["Il vincolo di chiave esterna si scrive con REFERENCES accanto alla colonna."] },
   { n: 32, livello: 3, argomento: 'ddl', db: 'suonami',
-    solution: `ALTER TABLE artista ADD COLUMN sito TEXT;
-UPDATE artista SET sito = 'https://example.org/lara' WHERE id_artista = 1;
-SELECT nome_arte, sito FROM artista WHERE id_artista = 1;`,
+    check: {"k":"r","c":2,"n":1,"o":0,"h":"mwlszrv2aw","i":"es-32"},
     text: "Aggiungi alla tabella artista la colonna sito TEXT, imposta il sito dell'artista 1 a 'https://example.org/lara' e mostra nome_arte e sito di quell'artista.",
     hints: ["ALTER TABLE ... ADD COLUMN."] },
   { n: 33, livello: 3, argomento: 'ddl', db: 'suonami',
-    solution: `CREATE INDEX idx_playlist_utente ON playlist(id_utente);
-SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name = 'idx_playlist_utente';`,
+    check: {"k":"r","c":2,"n":1,"o":0,"h":"1qkn1l0yx8t","i":"es-33"},
     text: "Crea l'indice idx_playlist_utente su playlist(id_utente) e mostra con sqlite_master il suo nome e la tabella a cui appartiene (colonne name, tbl_name).",
     hints: ["sqlite_master contiene una riga per ogni tabella, indice, vista e trigger."] },
   { n: 34, livello: 3, argomento: 'trigger', db: 'suonami',
-    solution: `CREATE TRIGGER blocca_stessa_playlist
-BEFORE INSERT ON playlist
-WHEN EXISTS (SELECT 1 FROM playlist WHERE id_utente = NEW.id_utente AND lower(nome) = lower(NEW.nome))
-BEGIN
-  SELECT RAISE(ABORT, 'Esiste già una playlist con questo nome');
-END;
-SELECT name FROM sqlite_master WHERE type = 'trigger';`,
+    check: {"k":"r","c":1,"n":1,"o":0,"h":"18fd5239mrg","i":"es-34"},
     text: "Crea il trigger blocca_stessa_playlist: prima di un INSERT su playlist, se lo stesso utente ha già una playlist con lo stesso nome (maiuscole e minuscole non contano), annulla l'inserimento con un errore. Poi mostra il nome del trigger da sqlite_master (colonna name).",
     hints: ["Il trigger è BEFORE INSERT ON playlist; usa lower() per ignorare maiuscole e minuscole."] },
   { n: 35, livello: 4, argomento: 'aggregati', db: 'suonami',
-    solution: `SELECT u.username, COUNT(DISTINCT p.id_playlist) AS playlist, COUNT(c.numero) AS brani
-FROM utente u
-LEFT JOIN playlist p ON p.id_utente = u.id_utente
-LEFT JOIN contiene c ON c.id_playlist = p.id_playlist
-GROUP BY u.id_utente, u.username
-ORDER BY brani DESC, u.username;`,
+    check: {"k":"r","c":3,"n":25,"o":1,"h":"21kwiktlcxc","s":"293c3lkgrfo","i":"es-35"},
     text: "Per ogni utente mostra username, numero di playlist create e numero totale di brani in quelle playlist (colonne username, playlist, brani). Includi anche chi non ne ha create. Ordina per brani decrescenti e poi username.",
     hints: ["Due LEFT JOIN di fila; COUNT(DISTINCT ...) conta una sola volta ogni playlist."] },
   { n: 36, livello: 4, argomento: 'join', db: 'suonami',
-    solution: `SELECT ar.nome_arte,
-       CASE WHEN s.id_artista IS NOT NULL THEN 'solista' ELSE 'gruppo' END AS tipo,
-       COUNT(al.id_album) AS album
-FROM artista ar
-LEFT JOIN solista s ON s.id_artista = ar.id_artista
-LEFT JOIN album al ON al.id_artista = ar.id_artista
-GROUP BY ar.id_artista, ar.nome_arte, s.id_artista
-ORDER BY ar.nome_arte;`,
+    check: {"k":"r","c":3,"n":24,"o":1,"h":"zkyogcfe9o","s":"zkyogcfe9o","i":"es-36"},
     text: "Per ogni artista mostra il tipo (colonna tipo: 'solista' o 'gruppo') e il numero di album (colonne nome_arte, tipo, album), in ordine di nome. Includi chi non ha album.",
     hints: ["Il tipo si deduce dalla presenza della riga in solista (LEFT JOIN)."] },
   { n: 37, livello: 1, argomento: 'select', db: 'biblioteca',
-    solution: `SELECT titolo, anno FROM libro WHERE editore = 'Tramontana' ORDER BY anno DESC;`,
+    check: {"k":"r","c":2,"n":4,"o":1,"h":"230ax0awbna","s":"o8tzpm9lao","i":"es-37"},
     text: "Elenca titolo e anno dei libri dell'editore 'Tramontana', dal più recente.",
     hints: ["Filtro sul testo tra apici singoli."] },
   { n: 38, livello: 1, argomento: 'select', db: 'biblioteca',
-    solution: `SELECT isbn, numero, stato FROM copia WHERE stato IN ('smarrita', 'in_riparazione') ORDER BY isbn, numero;`,
+    check: {"k":"r","c":3,"n":3,"o":1,"h":"1ktlek7jznt","s":"1ktlek7jznt","i":"es-38"},
     text: "Elenca isbn, numero e stato delle copie smarrite o in riparazione.",
     hints: ["IN con due valori."] },
   { n: 39, livello: 2, argomento: 'join', db: 'biblioteca',
-    solution: `SELECT p.cognome, p.nome, s.classe
-FROM studente s JOIN persona p ON p.id_persona = s.id_persona
-WHERE s.classe LIKE '5%'
-ORDER BY s.classe, p.cognome;`,
+    check: {"k":"r","c":3,"n":4,"o":1,"h":"8jn370tzit","s":"18beqtuyydx","i":"es-39"},
     text: "Elenca cognome, nome e classe degli studenti delle classi quinte (classe che comincia per 5), ordinati per classe e cognome.",
     hints: ["La classe è in studente, nome e cognome in persona."] },
   { n: 40, livello: 2, argomento: 'join', db: 'biblioteca',
-    solution: `SELECT l.titolo, pe.cognome, p.data_inizio
-FROM prestito p
-JOIN libro l ON l.isbn = p.isbn
-JOIN persona pe ON pe.id_persona = p.id_persona
-WHERE p.data_restituzione IS NULL
-ORDER BY p.data_inizio;`,
+    check: {"k":"r","c":3,"n":6,"o":1,"h":"mhhdhcevzr","s":"18qwx7vbstr","i":"es-40"},
     text: "Elenca i prestiti ancora aperti: titolo, cognome della persona, data di inizio, in ordine di data.",
     hints: ["Un prestito è aperto se data_restituzione IS NULL."] },
   { n: 41, livello: 2, argomento: 'join', db: 'biblioteca',
-    solution: `SELECT l.titolo AS libro, s.titolo AS seguito
-FROM libro l JOIN libro s ON s.precedente = l.isbn
-ORDER BY l.titolo;`,
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"1l5gvbxihqe","s":"1l5gvbxihqe","i":"es-41"},
     text: "Per ogni libro che ha un seguito mostra titolo e titolo del seguito (colonne libro, seguito).",
     hints: ["Self-join: il seguito è il libro che ha come precedente l'isbn di l."] },
   { n: 42, livello: 2, argomento: 'aggregati', db: 'biblioteca',
-    solution: `SELECT l.titolo, COUNT(*) AS copie
-FROM libro l JOIN copia c ON c.isbn = l.isbn
-GROUP BY l.isbn, l.titolo
-ORDER BY copie DESC, l.titolo;`,
+    check: {"k":"r","c":2,"n":20,"o":1,"h":"59vz3gn6ab","s":"1m6syoi52nr","i":"es-42"},
     text: "Conta le copie di ogni libro (colonne titolo, copie), dal libro con più copie; a parità per titolo.",
     hints: ["GROUP BY isbn sulla tabella copia."] },
   { n: 43, livello: 3, argomento: 'subquery', db: 'biblioteca',
-    solution: `SELECT titolo FROM libro l
-WHERE NOT EXISTS (SELECT 1 FROM prestito p WHERE p.isbn = l.isbn)
-ORDER BY titolo;`,
+    check: {"k":"r","c":1,"n":5,"o":1,"h":"1ohhglm55se","s":"1ohhglm55se","i":"es-43"},
     text: "Elenca i titoli dei libri che nessuno ha mai preso in prestito, in ordine alfabetico.",
     hints: ["NOT EXISTS su prestito, con la condizione sull'isbn."] },
   { n: 44, livello: 3, argomento: 'viste', db: 'biblioteca',
-    solution: `WITH RECURSIVE serie(isbn, titolo, posizione) AS (
-  SELECT isbn, titolo, 1 FROM libro WHERE titolo = 'Il faro di Ventosa'
-  UNION ALL
-  SELECT l.isbn, l.titolo, s.posizione + 1 FROM libro l JOIN serie s ON l.precedente = s.isbn
-)
-SELECT titolo, posizione FROM serie ORDER BY posizione;`,
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"za522pbm69","s":"8jsr8evs5m","i":"es-44"},
     text: "Con una CTE ricorsiva elenca la serie che comincia con 'Il faro di Ventosa': titolo e posizione nella serie (colonne titolo, posizione), partendo da 1.",
     hints: ["Il passo ricorsivo cerca il libro il cui precedente è l'ultimo trovato."] },
   { n: 45, livello: 3, argomento: 'dml', db: 'biblioteca',
-    solution: `UPDATE prestito SET data_restituzione = '2026-12-10' WHERE id_prestito = 29;
-SELECT id_prestito, data_restituzione FROM prestito WHERE id_prestito = 29;`,
+    check: {"k":"r","c":2,"n":1,"o":0,"h":"1jyff895lzn","i":"es-45"},
     text: "La persona 12 restituisce il libro del prestito 29 il 2026-12-10: registra la restituzione e mostra id_prestito e data_restituzione di quel prestito.",
     hints: ["UPDATE con WHERE sulla chiave primaria."] },
   { n: 46, livello: 4, argomento: 'aggregati', db: 'biblioteca',
-    solution: `SELECT pe.cognome, d.materia, COUNT(*) AS prestiti
-FROM prestito p
-JOIN persona pe ON pe.id_persona = p.id_persona
-JOIN docente d ON d.id_persona = pe.id_persona
-GROUP BY pe.id_persona, pe.cognome, d.materia
-ORDER BY prestiti DESC, pe.cognome;`,
+    check: {"k":"r","c":3,"n":4,"o":1,"h":"1rkemva0juw","s":"1rkemva0juw","i":"es-46"},
     text: "Elenca i docenti che hanno preso libri in prestito: cognome, materia e numero di prestiti (colonne cognome, materia, prestiti), dal più attivo.",
     hints: ["Il join con docente scarta chi non è docente."] },
   { n: 47, livello: 4, argomento: 'aggregati', db: 'biblioteca',
-    solution: `SELECT a.cognome, a.nome, COUNT(*) AS prestiti
-FROM prestito p
-JOIN scritto_da sd ON sd.isbn = p.isbn
-JOIN autore a ON a.id_autore = sd.id_autore
-GROUP BY a.id_autore, a.cognome, a.nome
-HAVING COUNT(*) = (
-  SELECT MAX(n) FROM (
-    SELECT COUNT(*) AS n
-    FROM prestito p2 JOIN scritto_da sd2 ON sd2.isbn = p2.isbn
-    GROUP BY sd2.id_autore))
-ORDER BY a.cognome;`,
+    check: {"k":"r","c":3,"n":1,"o":1,"h":"1yyw5qbfhv2","s":"1yyw5qbfhv2","i":"es-47"},
     text: "Trova l'autore i cui libri hanno ricevuto più prestiti in totale (colonne cognome, nome, prestiti). Se ce ne sono più di uno a pari merito, mostrali tutti.",
     hints: ["Il massimo di un conteggio: subquery nel HAVING con una subquery nel FROM."] },
   { n: 48, livello: 1, argomento: 'select', db: 'torneo',
-    solution: `SELECT nome, classe FROM squadra WHERE classe LIKE '5%' ORDER BY nome;`,
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"24dn6ahvrnl","s":"24dn6ahvrnl","i":"es-48"},
     text: "Elenca nome e classe delle squadre delle classi quinte (classe che comincia per 5), in ordine di nome.",
     hints: ["LIKE con il carattere %."] },
   { n: 49, livello: 1, argomento: 'select', db: 'torneo',
-    solution: `SELECT nickname, squadra FROM giocatore WHERE ruolo = 'stratega' ORDER BY nickname;`,
+    check: {"k":"r","c":2,"n":2,"o":1,"h":"5eudqlv6ps","s":"5eudqlv6ps","i":"es-49"},
     text: "Elenca nickname e squadra dei giocatori con ruolo 'stratega'.",
     hints: ["Filtro sul ruolo."] },
   { n: 50, livello: 1, argomento: 'select', db: 'torneo',
-    solution: `SELECT numero, casa, ospite FROM partita WHERE edizione = 2 ORDER BY numero;`,
+    check: {"k":"r","c":3,"n":10,"o":1,"h":"66o6iyfvci","s":"13n4ip64nq3","i":"es-50"},
     text: "Elenca numero, casa e ospite delle partite dell'edizione 2, in ordine di numero.",
     hints: ["Filtro sull'edizione."] },
   { n: 51, livello: 2, argomento: 'join', db: 'torneo',
-    solution: `SELECT g.nickname, p.nome, p.cognome
-FROM giocatore g JOIN persona p ON p.id_persona = g.id_persona
-WHERE g.squadra = 'Kernel Panic'
-ORDER BY g.nickname;`,
+    check: {"k":"r","c":3,"n":3,"o":1,"h":"1zb34xl3gui","s":"1zb34xl3gui","i":"es-51"},
     text: "Elenca nickname, nome e cognome dei giocatori della squadra 'Kernel Panic', in ordine di nickname.",
     hints: ["Nome e cognome sono nella tabella persona."] },
   { n: 52, livello: 2, argomento: 'join', db: 'torneo',
-    solution: `SELECT s.nome AS squadra, g.nickname AS capitano, p.cognome
-FROM squadra s
-JOIN giocatore g ON g.id_persona = s.id_capitano
-JOIN persona p ON p.id_persona = g.id_persona
-ORDER BY s.nome;`,
+    check: {"k":"r","c":3,"n":8,"o":1,"h":"12ivvc74os5","s":"12ivvc74os5","i":"es-52"},
     text: "Per ogni squadra mostra il nickname del capitano e il suo cognome (colonne squadra, capitano, cognome), in ordine di squadra.",
     hints: ["squadra.id_capitano punta a giocatore."] },
   { n: 53, livello: 2, argomento: 'aggregati', db: 'torneo',
-    solution: `SELECT p.cognome, COUNT(*) AS partite
-FROM partita pa JOIN persona p ON p.id_persona = pa.id_arbitro
-GROUP BY pa.id_arbitro, p.cognome
-ORDER BY partite DESC;`,
+    check: {"k":"r","c":2,"n":4,"o":1,"h":"3mx2fpdwye","s":"1ewnb1o96","i":"es-53"},
     text: "Conta le partite arbitrate da ciascun arbitro (colonne cognome, partite), dal più impegnato.",
     hints: ["GROUP BY sull'arbitro della partita."] },
   { n: 54, livello: 2, argomento: 'aggregati', db: 'torneo',
-    solution: `SELECT casa AS squadra, SUM(punti_casa) AS punti_casa
-FROM partita
-WHERE punti_casa IS NOT NULL
-GROUP BY casa
-ORDER BY punti_casa DESC, squadra;`,
+    check: {"k":"r","c":2,"n":7,"o":1,"h":"26xgzlz6v5x","s":"1ohis1d8xc2","i":"es-54"},
     text: "Calcola i punti totali segnati in casa da ciascuna squadra nelle partite giocate (colonne squadra, punti_casa), dalla squadra con più punti.",
     hints: ["SUM ignora i NULL, ma il filtro rende chiara l'intenzione."] },
   { n: 55, livello: 3, argomento: 'subquery', db: 'torneo',
-    solution: `SELECT p.cognome, g.nickname
-FROM persona p
-JOIN giocatore g ON g.id_persona = p.id_persona
-WHERE p.id_persona IN (SELECT id_persona FROM arbitro)
-ORDER BY p.cognome;`,
+    check: {"k":"r","c":2,"n":2,"o":1,"h":"20ulw48mb27","s":"20ulw48mb27","i":"es-55"},
     text: "Trova le persone che sono sia giocatori sia arbitri (colonne cognome, nickname), in ordine di cognome.",
     hints: ["La persona compare sia in giocatore sia in arbitro: IN con subquery."] },
   { n: 56, livello: 3, argomento: 'viste', db: 'torneo',
-    solution: `WITH righe AS (
-  SELECT casa AS squadra, punti_casa AS fatti, punti_ospite AS subiti FROM partita WHERE punti_casa IS NOT NULL
-  UNION ALL
-  SELECT ospite, punti_ospite, punti_casa FROM partita WHERE punti_casa IS NOT NULL
-)
-SELECT squadra, SUM(fatti) AS fatti, SUM(subiti) AS subiti, SUM(fatti) - SUM(subiti) AS saldo
-FROM righe
-GROUP BY squadra
-ORDER BY saldo DESC, squadra;`,
+    check: {"k":"r","c":4,"n":8,"o":1,"h":"23st5cm1r10","s":"gpmpe49j7j","i":"es-56"},
     text: "Per ogni squadra calcola punti fatti, punti subiti e saldo su tutte le partite giocate (colonne squadra, fatti, subiti, saldo), dal saldo migliore. Usa una CTE con UNION ALL.",
     hints: ["Ogni partita dà due righe: la vista della casa e quella dell'ospite."] },
   { n: 57, livello: 3, argomento: 'dml', db: 'torneo',
-    solution: `UPDATE partita SET punti_casa = 18, punti_ospite = 12 WHERE edizione = 4 AND numero = 5;
-SELECT punti_casa, punti_ospite FROM partita WHERE edizione = 4 AND numero = 5;`,
+    check: {"k":"r","c":2,"n":1,"o":0,"h":"1hnhcnn8nv8","i":"es-57"},
     text: "Registra il risultato della partita 5 dell'edizione 4: casa 18 punti, ospite 12. Poi mostra le colonne punti_casa e punti_ospite della partita.",
     hints: ["La chiave della partita è la coppia (edizione, numero)."] },
   { n: 58, livello: 4, argomento: 'join', db: 'torneo',
-    solution: `SELECT edizione, numero, casa, ospite, ABS(punti_casa - punti_ospite) AS scarto
-FROM partita
-WHERE punti_casa IS NOT NULL AND ABS(punti_casa - punti_ospite) >= 10
-ORDER BY scarto DESC, edizione, numero;`,
+    check: {"k":"r","c":5,"n":12,"o":1,"h":"27gyfnhpdso","s":"t4du3qn4p2","i":"es-58"},
     text: "Elenca le partite giocate con scarto di almeno 10 punti: edizione, numero, casa, ospite, scarto (colonne edizione, numero, casa, ospite, scarto), dallo scarto maggiore; a parità per edizione e numero.",
     hints: ["ABS() dà il valore assoluto della differenza."] },
   { n: 59, livello: 4, argomento: 'aggregati', db: 'torneo',
-    solution: `SELECT ospite AS squadra, COUNT(*) AS vittorie
-FROM partita
-WHERE punti_ospite > punti_casa
-GROUP BY ospite
-ORDER BY vittorie DESC, squadra;`,
+    check: {"k":"r","c":2,"n":6,"o":1,"h":"hcr0bkz64j","s":"1vvyetv7h7q","i":"es-59"},
     text: "Elenca le squadre che hanno vinto almeno una partita in trasferta, con il numero di vittorie fuori casa (colonne squadra, vittorie), dalla più vincente.",
     hints: ["Vince in trasferta chi è l'ospite e ha più punti."] },
   { n: 60, livello: 1, argomento: 'select', db: 'carpooling',
-    solution: `SELECT id_viaggio, citta_arrivo, data_ora_partenza FROM viaggio WHERE citta_partenza = 'Rimini' ORDER BY data_ora_partenza;`,
+    check: {"k":"r","c":3,"n":5,"o":1,"h":"1l0a9bk3qr0","s":"i1xiizfljv","i":"es-60"},
     text: "Elenca id, città di arrivo e data e ora dei viaggi che partono da Rimini, in ordine di data.",
     hints: ["Filtro sulla colonna citta_partenza."] },
   { n: 61, livello: 1, argomento: 'select', db: 'carpooling',
-    solution: `SELECT targa, marca, modello, colore FROM automobile WHERE colore IN ('rossa', 'blu') ORDER BY targa;`,
+    check: {"k":"r","c":4,"n":2,"o":1,"h":"258josnkedc","s":"258josnkedc","i":"es-61"},
     text: "Elenca targa, marca, modello e colore delle automobili rosse o blu, in ordine di targa.",
     hints: ["IN con due valori testuali."] },
   { n: 62, livello: 1, argomento: 'select', db: 'carpooling',
-    solution: `SELECT id_utente, num_patente FROM autista WHERE foto IS NOT NULL ORDER BY id_utente;`,
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"seh861krza","s":"seh861krza","i":"es-62"},
     text: "Elenca id e numero di patente degli autisti che hanno caricato la foto, in ordine di id.",
     hints: ["La foto è facoltativa: se manca vale NULL, e si controlla con IS NOT NULL."] },
   { n: 63, livello: 2, argomento: 'join', db: 'carpooling',
-    solution: `SELECT v.id_viaggio, u.cognome, a.marca, a.modello
-FROM viaggio v
-JOIN automobile a ON a.targa = v.targa
-JOIN utente u ON u.id_utente = a.id_autista
-ORDER BY v.id_viaggio;`,
+    check: {"k":"r","c":4,"n":8,"o":1,"h":"n7h1qpkogo","s":"n7h1qpkogo","i":"es-63"},
     text: "Per ogni viaggio mostra id, cognome dell'autista, marca e modello dell'auto (colonne id_viaggio, cognome, marca, modello), in ordine di id.",
     hints: ["Dal viaggio si va all'automobile con la targa, dall'automobile all'autista con id_autista."] },
   { n: 64, livello: 2, argomento: 'aggregati', db: 'carpooling',
-    solution: `SELECT citta_partenza, citta_arrivo, ROUND(AVG(contributo), 2) AS media
-FROM viaggio
-GROUP BY citta_partenza, citta_arrivo
-ORDER BY media DESC, citta_partenza, citta_arrivo;`,
+    check: {"k":"r","c":3,"n":5,"o":1,"h":"1fbwrt0ckig","s":"1zm6bspds0i","i":"es-64"},
     text: "Calcola il contributo medio per ogni tratta (colonne citta_partenza, citta_arrivo, media), arrotondato a due decimali, dal più alto.",
     hints: ["GROUP BY su due colonne."] },
   { n: 65, livello: 2, argomento: 'aggregati', db: 'carpooling',
-    solution: `SELECT v.id_viaggio, COUNT(p.codice) AS prenotazioni
-FROM viaggio v
-LEFT JOIN prenotazione p ON p.id_viaggio = v.id_viaggio
-GROUP BY v.id_viaggio
-ORDER BY prenotazioni DESC, v.id_viaggio;`,
+    check: {"k":"r","c":2,"n":8,"o":1,"h":"9eyh8k2s33","s":"zbontuai3q","i":"es-65"},
     text: "Conta le prenotazioni di ogni viaggio, anche di quelli che non ne hanno ricevute (colonne id_viaggio, prenotazioni), dal più prenotato.",
     hints: ["LEFT JOIN da viaggio a prenotazione; COUNT(p.codice) dà 0 dove manca."] },
   { n: 66, livello: 2, argomento: 'join', db: 'carpooling',
-    solution: `SELECT u.email, p.id_viaggio
-FROM prenotazione p JOIN utente u ON u.id_utente = p.id_passeggero
-WHERE p.stato = 'rifiutata'
-ORDER BY u.email, p.id_viaggio;`,
+    check: {"k":"r","c":2,"n":1,"o":1,"h":"eggcac4sen","s":"eggcac4sen","i":"es-66"},
     text: "Elenca le prenotazioni rifiutate con l'email del passeggero e l'id del viaggio (colonne email, id_viaggio), in ordine di email.",
     hints: ["stato vale 'in attesa', 'accettata' oppure 'rifiutata'."] },
   { n: 67, livello: 3, argomento: 'subquery', db: 'carpooling',
-    solution: `SELECT cognome, nome FROM utente u
-WHERE NOT EXISTS (SELECT 1 FROM prenotazione p WHERE p.id_passeggero = u.id_utente)
-ORDER BY cognome;`,
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"ul4eqkw2y1","s":"ul4eqkw2y1","i":"es-67"},
     text: "Elenca cognome e nome degli utenti che non hanno mai effettuato una prenotazione, in ordine di cognome.",
     hints: ["NOT EXISTS su prenotazione."] },
   { n: 68, livello: 3, argomento: 'subquery', db: 'carpooling',
-    solution: `SELECT v.id_viaggio
-FROM viaggio v
-WHERE EXISTS (SELECT 1 FROM prenotazione p
-              WHERE p.id_viaggio = v.id_viaggio AND p.stato = 'in attesa')
-ORDER BY v.id_viaggio;`,
+    check: {"k":"r","c":1,"n":1,"o":1,"h":"1mfczebx8jr","s":"1mfczebx8jr","i":"es-68"},
     text: "Elenca gli id dei viaggi che hanno almeno una prenotazione ancora in attesa di risposta dell'autista, in ordine di id.",
     hints: ["EXISTS correlata sul viaggio, con il filtro sullo stato dentro la subquery."] },
   { n: 69, livello: 3, argomento: 'viste', db: 'carpooling',
-    solution: `WITH incassi AS (
-  SELECT v.id_viaggio, SUM(v.contributo) AS incasso
-  FROM viaggio v JOIN prenotazione p ON p.id_viaggio = v.id_viaggio
-  WHERE p.stato = 'accettata'
-  GROUP BY v.id_viaggio
-)
-SELECT id_viaggio, incasso FROM incassi ORDER BY incasso DESC, id_viaggio LIMIT 3;`,
+    check: {"k":"r","c":2,"n":3,"o":1,"h":"13ebmjc7h6h","s":"f9b14iawrk","i":"es-69"},
     text: "Con una CTE calcola l'incasso previsto di ogni viaggio (un contributo per ogni prenotazione accettata) e mostra i tre viaggi con l'incasso maggiore (colonne id_viaggio, incasso).",
     hints: ["La CTE calcola l'incasso per viaggio, la query finale ordina e limita."] },
   { n: 70, livello: 4, argomento: 'join', db: 'carpooling',
-    solution: `SELECT p.id_viaggio, u.cognome, f.destinatario, f.voto, f.giudizio
-FROM feedback f
-JOIN prenotazione p ON p.codice = f.codice_prenotazione
-JOIN utente u ON u.id_utente = p.id_passeggero
-WHERE f.voto <= 3
-ORDER BY f.voto, p.id_viaggio, f.destinatario;`,
+    check: {"k":"r","c":5,"n":3,"o":1,"h":"58m1ispohp","s":"58m1ispohp","i":"es-70"},
     text: "Elenca i feedback con voto al massimo 3: id del viaggio, cognome del passeggero della prenotazione, destinatario, voto e giudizio (colonne id_viaggio, cognome, destinatario, voto, giudizio), in ordine di voto, id del viaggio e destinatario.",
     hints: ["Il feedback è legato alla prenotazione, la prenotazione al viaggio e al passeggero."] },
   { n: 71, livello: 4, argomento: 'aggregati', db: 'carpooling',
-    solution: `SELECT u.cognome, u.nome, COUNT(*) AS prenotazioni
-FROM prenotazione p JOIN utente u ON u.id_utente = p.id_passeggero
-WHERE p.stato = 'accettata'
-GROUP BY u.id_utente, u.cognome, u.nome
-HAVING COUNT(*) >= 2
-ORDER BY prenotazioni DESC, u.cognome;`,
+    check: {"k":"r","c":3,"n":4,"o":1,"h":"22qbv43908z","s":"22qbv43908z","i":"es-71"},
     text: "Elenca i passeggeri con almeno 2 prenotazioni accettate: cognome, nome e numero (colonne cognome, nome, prenotazioni), dal maggiore.",
     hints: ["Il filtro sullo stato è di riga (WHERE), la soglia è sul conteggio (HAVING)."] },
 ];
@@ -560,7 +347,7 @@ function Scheda({ e, fatto, onFatto }) {
       {!aperto ? (
         <button className="sqlr-btn primary" onClick={() => setAperto(true)}>Apri l'editor</button>
       ) : (
-        <SqlExercise id={'es-' + e.n} n={e.n} text={e.text} db={e.db} solution={e.solution} hints={e.hints} showSchema />
+        <SqlExercise id={'es-' + e.n} n={e.n} text={e.text} db={e.db} check={e.check} hints={e.hints} showSchema />
       )}
       <div style={{ marginTop: '.5rem' }}>
         <label style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-dim)', display: 'inline-flex', gap: '.5rem', alignItems: 'center', minHeight: 44 }}>
@@ -582,7 +369,7 @@ function Raccolta() {
 
   return (
     <Pagina titolo="Esercizi graduati" indietro="../index.html" indietroEtichetta="Indice" largo>
-      <p className="lead">{ESERCIZI.length} richieste sui quattro database della dispensa, dal livello base allo stile della seconda prova. Ogni esercizio ha un editor con il database già caricato, i suggerimenti e la soluzione da confrontare.</p>
+      <p className="lead">{ESERCIZI.length} richieste sui quattro database della dispensa, dal livello base allo stile della seconda prova. Ogni esercizio ha un editor con il database già caricato, i suggerimenti e un controllo che confronta il risultato con quello atteso.</p>
       <p className="es-meta" role="status">Svolti: {nFatti} su {ESERCIZI.length} · In elenco: {visibili.length}</p>
       <div className="es-filtri">
         <div className="es-gruppo" role="group" aria-label="Livello"><span>Livello</span>

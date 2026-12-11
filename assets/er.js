@@ -751,7 +751,7 @@
     '.er-over-body .er-svg{width:max(900px,160vw);max-width:none;height:auto}',
     '.rel-wrap{position:relative;overflow-x:auto;padding:4px 0}',
     '.rel-rows{position:relative;font-family:var(--f-mono,"IBM Plex Mono",ui-monospace,monospace);font-size:var(--fs-sm,15px);line-height:1.5;white-space:nowrap;color:var(--text,#f4eee3)}',
-    '.rel-row{padding:6px 0 15px}',
+    '.rel-row{padding:.3em 0 .8em}',
     '.rel-nome{font-weight:700;color:var(--er-entita,#78b8da);letter-spacing:.02em}',
     '.rel-c{padding:1px 3px;border-radius:4px}',
     '.rel-c.pk{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}',

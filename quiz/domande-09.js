@@ -32,7 +32,7 @@ QUIZ.registra(9, [
   { question: "Perché per «l'album più recente» è meglio WHERE anno = (SELECT MAX(anno) FROM album) di ORDER BY anno DESC LIMIT 1?",
     options: ["Perché LIMIT non esiste in MySQL", "Perché ORDER BY non funziona sugli anni", "Perché la subquery è sempre più veloce", "Perché la subquery restituisce anche gli album a pari merito"],
     correct: 3,
-    explanation: "Nei dati due album sono dell'anno più recente: LIMIT 1 ne mostrerebbe uno solo." },
+    explanation: "Nei dati tre album sono dell'anno più recente: LIMIT 1 ne mostrerebbe uno solo." },
   { question: "Una subquery nel FROM deve avere un alias.",
     options: ["Vero", "Falso"],
     correct: 0,

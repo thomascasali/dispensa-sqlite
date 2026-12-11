@@ -388,7 +388,7 @@
         }))));
   }
 
-  // <FD left={['id_album','numero']} right={['titolo']} note="..." />  dipendenza funzionale A, B → C
+  // <FD left={['id_album','numero']} right={['id_brano']} note="..." />  dipendenza funzionale A, B → C
   function FD(p) {
     var l = (p.left || []).join(', '), r = (p.right || []).join(', ');
     return h('span', { className: cls(p.className) },
@@ -433,9 +433,12 @@
 
   /* ------------------------------------------------------------- guscio */
 
-  var BASE_PX = 17, MIN_PX = 12.5, LARGHEZZA_RIF = 1366, ALTEZZA_RIF = 768;
+  var BASE_PX = 17, MIN_PX = 11, LARGHEZZA_RIF = 1366, ALTEZZA_RIF = 768;
   function eMobile() { return window.innerWidth <= 900; }
-  function zoomBase() { return Math.min(2.4, Math.max(1, Math.min(window.innerWidth / LARGHEZZA_RIF, window.innerHeight / ALTEZZA_RIF))); }
+  /* Il carattere parte in proporzione alla LARGHEZZA della finestra (la slide riempie lo schermo); poi adatta() lo riduce
+     finché il contenuto entra in altezza, e lo aumenta (fino a CRESCITA_MAX) se avanza spazio. */
+  var CRESCITA_MAX = 1.25;
+  function zoomBase() { return Math.min(2.4, Math.max(1, window.innerWidth / LARGHEZZA_RIF)); }
   function daHash(tot) {
     var n = parseInt((window.location.hash || '').replace('#', ''), 10);
     return isNaN(n) ? 0 : Math.max(0, Math.min(tot - 1, n - 1));
@@ -518,14 +521,23 @@
     var adatta = function () {
       var root = document.documentElement, st = stageRef.current, sl = slideRef.current;
       if (!st || !sl) return;
-      if (eMobile()) { root.style.fontSize = '16px'; root.style.removeProperty('--slide-max'); return; }
-      var z = zoomBase(), px = BASE_PX * z, max = Math.round(1240 * z);
-      root.style.setProperty('--slide-max', max + 'px');
+      if (eMobile()) { root.style.fontSize = '16px'; return; }
+      var z = zoomBase(), base = BASE_PX * z, px = base;
+      var entra = function (margine) { return sl.getBoundingClientRect().height <= st.clientHeight * (margine || 1) - 2 && sl.scrollWidth <= sl.clientWidth + 1; };
+      root.style.fontSize = px + 'px';
+      if (entra(0.9)) {   // crescita solo con un po' di margine: editor e font che arrivano dopo non devono far scorrere
+        var tetto = base * CRESCITA_MAX;
+        for (var g = 0; g < 8 && px * 1.04 <= tetto; g++) {
+          root.style.fontSize = (px * 1.04) + 'px';
+          if (!entra(0.9)) { root.style.fontSize = px + 'px'; break; }
+          px *= 1.04;
+        }
+        return;
+      }
       for (var i = 0; i < 24; i++) {
-        root.style.fontSize = px + 'px';
-        var ok = sl.getBoundingClientRect().height <= st.clientHeight - 2 && sl.scrollWidth <= sl.clientWidth + 1;
-        if (ok || px <= MIN_PX) break;
         px = Math.max(MIN_PX, px * 0.95);
+        root.style.fontSize = px + 'px';
+        if (entra(0.97) || px <= MIN_PX) break;
       }
     };
     useLayoutEffect(adatta, [cur, notesOn, mobile, sz[0]]);

@@ -138,8 +138,8 @@ window.CASO = {
      "y": 150,
      "attributi": [
       {
-       "id": "brano.numero",
-       "nome": "numero",
+       "id": "brano.id_brano",
+       "nome": "id_brano",
        "card": "1,1",
        "id_interno": true
       },
@@ -161,10 +161,7 @@ window.CASO = {
      ],
      "identificatore": {
       "attributi": [
-       "brano.numero"
-      ],
-      "esterni": [
-       "comprende"
+       "brano.id_brano"
       ]
      }
     },
@@ -293,7 +290,13 @@ window.CASO = {
      "nome": "COMPRENDE",
      "x": 1060,
      "y": 150,
-     "attributi": [],
+     "attributi": [
+      {
+       "id": "comprende.numero",
+       "nome": "numero",
+       "card": "1,1"
+      }
+     ],
      "rami": [
       {
        "entita": "album",
@@ -303,7 +306,7 @@ window.CASO = {
       {
        "entita": "brano",
        "min": 1,
-       "max": 1
+       "max": "N"
       }
      ]
     },
@@ -490,7 +493,9 @@ window.CASO = {
     "RV2 In una playlist due brani non hanno la stessa posizione",
     "RV3 In MEMBRO_DI l'anno di uscita non precede quello di ingresso (al >= dal)",
     "RV4 Il nome di una playlist è unico per lo stesso utente",
-    "RV5 Un genere non è sottogenere di sé stesso né di un suo discendente (niente cicli)"
+    "RV5 Un genere non è sottogenere di sé stesso né di un suo discendente (niente cicli)",
+    "RV6 Ogni brano compare in almeno un album (un singolo è un album di tipo singolo)",
+    "RV7 In un album due brani non hanno lo stesso numero"
    ]
   },
   "logico": {
@@ -759,12 +764,7 @@ window.CASO = {
      "nome": "brano",
      "colonne": [
       {
-       "nome": "id_album",
-       "tipo": "intero",
-       "null": false
-      },
-      {
-       "nome": "numero",
+       "nome": "id_brano",
        "tipo": "intero",
        "null": false
       },
@@ -790,22 +790,10 @@ window.CASO = {
       }
      ],
      "pk": [
-      "id_album",
-      "numero"
+      "id_brano"
      ],
      "unique": [],
      "fk": [
-      {
-       "onUpdate": "NO ACTION",
-       "colonne": [
-        "id_album"
-       ],
-       "tabella": "album",
-       "rif": [
-        "id_album"
-       ],
-       "onDelete": "CASCADE"
-      },
       {
        "onUpdate": "CASCADE",
        "colonne": [
@@ -819,8 +807,64 @@ window.CASO = {
       }
      ],
      "check": [
-      "numero >= 1",
       "durata_sec > 0"
+     ]
+    },
+    {
+     "nome": "comprende",
+     "colonne": [
+      {
+       "nome": "id_album",
+       "tipo": "intero",
+       "null": false
+      },
+      {
+       "nome": "id_brano",
+       "tipo": "intero",
+       "null": false
+      },
+      {
+       "nome": "numero",
+       "tipo": "intero",
+       "null": false
+      }
+     ],
+     "pk": [
+      "id_album",
+      "id_brano"
+     ],
+     "unique": [
+      [
+       "id_album",
+       "numero"
+      ]
+     ],
+     "fk": [
+      {
+       "onUpdate": "NO ACTION",
+       "colonne": [
+        "id_album"
+       ],
+       "tabella": "album",
+       "rif": [
+        "id_album"
+       ],
+       "onDelete": "CASCADE"
+      },
+      {
+       "onUpdate": "NO ACTION",
+       "colonne": [
+        "id_brano"
+       ],
+       "tabella": "brano",
+       "rif": [
+        "id_brano"
+       ],
+       "onDelete": "CASCADE"
+      }
+     ],
+     "check": [
+      "numero >= 1"
      ]
     },
     {
@@ -985,12 +1029,7 @@ window.CASO = {
        "null": false
       },
       {
-       "nome": "id_album",
-       "tipo": "intero",
-       "null": false
-      },
-      {
-       "nome": "numero",
+       "nome": "id_brano",
        "tipo": "intero",
        "null": false
       },
@@ -1007,8 +1046,7 @@ window.CASO = {
      ],
      "pk": [
       "id_playlist",
-      "id_album",
-      "numero"
+      "id_brano"
      ],
      "unique": [
       [
@@ -1031,13 +1069,11 @@ window.CASO = {
       {
        "onUpdate": "NO ACTION",
        "colonne": [
-        "id_album",
-        "numero"
+        "id_brano"
        ],
        "tabella": "brano",
        "rif": [
-        "id_album",
-        "numero"
+        "id_brano"
        ],
        "onDelete": "CASCADE"
       }
@@ -1055,12 +1091,7 @@ window.CASO = {
        "null": false
       },
       {
-       "nome": "id_album",
-       "tipo": "intero",
-       "null": false
-      },
-      {
-       "nome": "numero",
+       "nome": "id_brano",
        "tipo": "intero",
        "null": false
       },
@@ -1082,8 +1113,7 @@ window.CASO = {
      ],
      "pk": [
       "id_utente",
-      "id_album",
-      "numero"
+      "id_brano"
      ],
      "unique": [],
      "fk": [
@@ -1101,13 +1131,11 @@ window.CASO = {
       {
        "onUpdate": "NO ACTION",
        "colonne": [
-        "id_album",
-        "numero"
+        "id_brano"
        ],
        "tabella": "brano",
        "rif": [
-        "id_album",
-        "numero"
+        "id_brano"
        ],
        "onDelete": "CASCADE"
       }

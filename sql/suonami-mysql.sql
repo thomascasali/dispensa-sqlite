@@ -55,15 +55,24 @@ CREATE TABLE album (
 ) ENGINE=InnoDB;
 
 CREATE TABLE brano (
-  id_album    INT NOT NULL,
-  numero      SMALLINT NOT NULL CHECK (numero >= 1),
+  id_brano    INT AUTO_INCREMENT PRIMARY KEY,
   titolo      VARCHAR(100) NOT NULL,
   durata_sec  SMALLINT NOT NULL CHECK (durata_sec > 0),
   esplicito   BOOLEAN NOT NULL DEFAULT FALSE,
   genere      VARCHAR(40) NOT NULL,
-  PRIMARY KEY (id_album, numero),
-  FOREIGN KEY (id_album) REFERENCES album(id_album) ON DELETE CASCADE,
   FOREIGN KEY (genere) REFERENCES genere(nome) ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- N:N tra ALBUM e BRANO con la posizione della traccia. Il minimo (1,N) di entrambi i lati
+-- non si esprime con vincoli di tabella (trigger o applicazione).
+CREATE TABLE comprende (
+  id_album  INT NOT NULL,
+  id_brano  INT NOT NULL,
+  numero    SMALLINT NOT NULL CHECK (numero >= 1),
+  PRIMARY KEY (id_album, id_brano),
+  UNIQUE (id_album, numero),
+  FOREIGN KEY (id_album) REFERENCES album(id_album) ON DELETE CASCADE,
+  FOREIGN KEY (id_brano) REFERENCES brano(id_brano) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE utente (
@@ -99,26 +108,24 @@ CREATE TABLE playlist (
 
 CREATE TABLE contiene (
   id_playlist    INT NOT NULL,
-  id_album       INT NOT NULL,
-  numero         SMALLINT NOT NULL,
+  id_brano       INT NOT NULL,
   posizione      SMALLINT NOT NULL CHECK (posizione >= 1),
   data_aggiunta  DATE NOT NULL,
-  PRIMARY KEY (id_playlist, id_album, numero),
+  PRIMARY KEY (id_playlist, id_brano),
   UNIQUE (id_playlist, posizione),
   FOREIGN KEY (id_playlist) REFERENCES playlist(id_playlist) ON DELETE CASCADE,
-  FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero) ON DELETE CASCADE
+  FOREIGN KEY (id_brano) REFERENCES brano(id_brano) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE ascolta (
   id_utente       INT NOT NULL,
-  id_album        INT NOT NULL,
-  numero          SMALLINT NOT NULL,
+  id_brano        INT NOT NULL,
   n_ascolti       INT NOT NULL DEFAULT 1 CHECK (n_ascolti >= 1),
   ultimo_ascolto  DATETIME NOT NULL,
   mi_piace        BOOLEAN NOT NULL DEFAULT FALSE,
-  PRIMARY KEY (id_utente, id_album, numero),
+  PRIMARY KEY (id_utente, id_brano),
   FOREIGN KEY (id_utente) REFERENCES utente(id_utente) ON DELETE CASCADE,
-  FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero) ON DELETE CASCADE
+  FOREIGN KEY (id_brano) REFERENCES brano(id_brano) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- InnoDB crea da solo un indice per ogni FK: gli indici espliciti di SQLite qui non servono.

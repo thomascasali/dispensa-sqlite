@@ -15,34 +15,34 @@
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/link.js"></script>
 <style>
-  body { font-size: 17px; }
-  .hero { padding: 40px 0 24px; }
-  .hero .eyebrow { margin-bottom: 14px; }
-  .hero .cta { margin-top: 18px; }
-  .hero h1 { font-family: var(--f-title); font-weight: 900; font-size: clamp(34px, 6vw, 60px); line-height: 1.08; background: linear-gradient(135deg, var(--accent), var(--accent-alt)); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 14px; }
-  .hero p { font-size: clamp(18px, 2.2vw, 22px); color: var(--text-dim); max-width: 46rem; }
-  .sezione { margin-top: 40px; }
-  .sezione > h2 { font-family: var(--f-title); font-size: clamp(24px, 3.4vw, 32px); color: var(--accent); margin: 0 0 4px; }
-  .sezione > p.sub { color: var(--text-muted); font-size: 16px; margin: 0 0 16px; }
-  .gruppo { margin-top: 26px; }
-  .griglia-card { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; }
-  a.scheda { display: flex; flex-direction: column; gap: 6px; text-decoration: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-height: 44px; color: var(--text); border-top: 4px solid var(--accent); }
+  body { font-size: 1.063rem; }
+  .hero { padding: 2.5rem 0 1.5rem; }
+  .hero .eyebrow { margin-bottom: 0.875rem; }
+  .hero .cta { margin-top: 1.125rem; }
+  .hero h1 { font-family: var(--f-title); font-weight: 900; font-size: clamp(2.1rem, 3.6vw, 5rem); line-height: 1.08; background: linear-gradient(135deg, var(--accent), var(--accent-alt)); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 0.875rem; }
+  .hero p { font-size: clamp(1.1rem, 1.2vw, 1.6rem); color: var(--text-dim); max-width: 70ch; }
+  .sezione { margin-top: 2.5rem; }
+  .sezione > h2 { font-family: var(--f-title); font-size: clamp(1.5rem, 2vw, 2.4rem); color: var(--accent); margin: 0 0 0.25rem; }
+  .sezione > p.sub { color: var(--text-muted); font-size: 1rem; margin: 0 0 1rem; }
+  .gruppo { margin-top: 1.625rem; }
+  .griglia-card { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.875rem; }
+  a.scheda { display: flex; flex-direction: column; gap: 0.375rem; text-decoration: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1rem 1.125rem; min-height: 2.75rem; color: var(--text); border-top: 0.25rem solid var(--accent); }
   a.scheda:hover { border-color: var(--info); background: var(--bg-light); }
-  a.scheda .num { font-family: var(--f-mono); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
-  a.scheda h4 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.25; }
-  a.scheda p { margin: 0; font-size: 16px; color: var(--text-dim); line-height: 1.45; }
-  a.scheda .vai { margin-top: auto; padding-top: 6px; font-size: 14px; font-weight: 600; color: var(--info-t); }
+  a.scheda .num { font-family: var(--f-mono); font-size: 0.813rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+  a.scheda h4 { margin: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+  a.scheda p { margin: 0; font-size: 1rem; color: var(--text-dim); line-height: 1.45; }
+  a.scheda .vai { margin-top: auto; padding-top: 0.375rem; font-size: 0.875rem; font-weight: 600; color: var(--info-t); }
   a.scheda.fondamenti { border-top-color: var(--accent); }
   a.scheda.concettuale { border-top-color: var(--info); }
   a.scheda.logica { border-top-color: var(--purple); }
   a.scheda.realizzazione { border-top-color: var(--success); }
   a.scheda.esame { border-top-color: var(--danger); }
-  a.scheda.piccola { padding: 12px 16px; }
-  a.scheda.piccola h4 { font-size: 18px; }
-  .legenda { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 0; font-size: 14px; color: var(--text-muted); }
-  .legenda span::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
-  footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-muted); }
-  footer kbd { font-size: 13px; }
+  a.scheda.piccola { padding: 0.75rem 1rem; }
+  a.scheda.piccola h4 { font-size: 1.125rem; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 0.5rem 1.125rem; margin: 0.875rem 0 0; font-size: 0.875rem; color: var(--text-muted); }
+  .legenda span::before { content: ''; display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 0.188rem; margin-right: 0.375rem; vertical-align: -1px; background: var(--c); }
+  footer { margin-top: 3.5rem; padding-top: 1.125rem; border-top: 1px solid var(--border); font-size: 0.875rem; color: var(--text-muted); }
+  footer kbd { font-size: 0.813rem; }
 </style>
 </head>
 <body>
@@ -95,7 +95,7 @@
 
     <section class="sezione" id="esercizi" aria-labelledby="h-es">
       <h2 id="h-es">Esercizi</h2>
-      <p class="sub">Pagine di esercizi eseguibili, con suggerimenti e soluzione. Si usano anche dallo smartphone.</p>
+      <p class="sub">Pagine di esercizi eseguibili, con suggerimenti e controllo del risultato. Si usano anche dallo smartphone.</p>
       <div class="griglia-card">
         <a class="scheda logica" href="esercizi/index.html"><span class="num">Esercizi</span><h4>Elenco degli esercizi</h4><p>71 esercizi in quattro livelli, dal SELECT semplice alle richieste in stile esame, su Suonami, Biblioteca, Torneo e Car pooling; filtri per argomento e database.</p><span class="vai">Apri l'elenco →</span></a>
       </div>

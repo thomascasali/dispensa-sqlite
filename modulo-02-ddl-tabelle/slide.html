@@ -263,14 +263,7 @@ PRAGMA table_info(brano);`} />
       <SqlExercise n={1} id="s02-es1" db="vuoto" maxRows={5}
         text="Crea la tabella utente: id_utente (intero, chiave primaria); username, email, data_nascita e data_iscrizione (testo, obbligatori); piano (testo obbligatorio, 'free' se non indicato)."
         hints={['Per la chiave primaria numerica basta INTEGER PRIMARY KEY, senza NOT NULL.', 'Il valore predefinito si scrive con DEFAULT \'free\'.']}
-        solution={`CREATE TABLE utente (
-  id_utente        INTEGER PRIMARY KEY,
-  username         TEXT NOT NULL,
-  email            TEXT NOT NULL,
-  data_nascita     TEXT NOT NULL,
-  data_iscrizione  TEXT NOT NULL,
-  piano            TEXT NOT NULL DEFAULT 'free'
-);`} />
+        check={{"k":"s","t":{"utente":{"c":"6gsg6otf0p","n":0,"h":"wvjl67o803"}},"a":"wvjl67o803","i":"s02-es1"}} />
     ),
     note: 'L\'esecutore confronta la struttura creata con quella attesa: nomi, tipi, NOT NULL e chiave primaria. UNIQUE e CHECK per ora non si scrivono: arrivano nella lezione successiva.' },
 
@@ -286,13 +279,7 @@ PRAGMA table_info(brano);`} />
   data_creazione  TEXT NOT NUL,
   id_utente       INTEGER NOT NULL
 ;`}
-        solution={`CREATE TABLE playlist (
-  id_playlist     INTEGER PRIMARY KEY,
-  nome            TEXT NOT NULL,
-  pubblica        INTEGER NOT NULL DEFAULT 1,
-  data_creazione  TEXT NOT NULL,
-  id_utente       INTEGER NOT NULL
-);`} />
+        check={{"k":"s","t":{"playlist":{"c":"24uvaw66yd7","n":0,"h":"wvjl67o803"}},"a":"wvjl67o803","i":"s02-es2"}} />
     ),
     note: 'Gli errori sono tre: la virgola mancante dopo PRIMARY KEY, NOT NUL senza la L e la parentesi finale che manca. SQLite li segnala uno alla volta: questo insegna a leggere i messaggi.' },
 
@@ -301,13 +288,7 @@ PRAGMA table_info(brano);`} />
       <SqlExercise n={3} id="s02-es3" db="vuoto" maxRows={5}
         text="Crea la tabella album: id_album (chiave primaria intera), titolo (testo obbligatorio), anno (intero obbligatorio), tipo (testo obbligatorio, 'album' se non indicato) e id_artista (intero obbligatorio)."
         hints={['L\'anno è un numero: INTEGER.', 'La colonna id_artista è un semplice intero per ora: la chiave esterna si aggiunge nella lezione successiva.']}
-        solution={`CREATE TABLE album (
-  id_album    INTEGER PRIMARY KEY,
-  titolo      TEXT NOT NULL,
-  anno        INTEGER NOT NULL,
-  tipo        TEXT NOT NULL DEFAULT 'album',
-  id_artista  INTEGER NOT NULL
-);`} />
+        check={{"k":"s","t":{"album":{"c":"1urnym8wksv","n":0,"h":"wvjl67o803"}},"a":"wvjl67o803","i":"s02-es3"}} />
     ),
     note: 'Qui conta la scelta dei tipi: anno e id_artista sono interi, tipo e titolo testi. Se lo studente scrive VARCHAR(40) per il titolo la struttura risulta uguale, perché l\'affinità è la stessa: è una buona occasione per ripetere la regola.' },
 
@@ -316,7 +297,7 @@ PRAGMA table_info(brano);`} />
       <SqlExercise n={4} id="s02-es4" db="suonami" maxRows={6}
         text="Elenca il nome e il tipo di ogni colonna della tabella brano, usando la tabella di sistema pragma_table_info."
         hints={['pragma_table_info si usa come una tabella: FROM pragma_table_info(\'brano\').', 'Le colonne che servono si chiamano name e type.']}
-        solution={`SELECT name, type FROM pragma_table_info('brano');`} />
+        check={{"k":"r","c":2,"n":5,"o":0,"h":"2fislm37z1q","i":"s02-es4"}} />
     ),
     note: 'Dallo studente ci si aspetta SELECT name, type FROM pragma_table_info(\'brano\'). È la prima volta che si interroga una funzione che restituisce una tabella: il risultato coincide con ciò che mostrava PRAGMA table_info, ma limitato a due colonne.' },
 

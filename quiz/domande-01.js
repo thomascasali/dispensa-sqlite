@@ -29,6 +29,6 @@ QUIZ.registra(1, [
     options: ["Cancella la query scritta", "Salva le modifiche sul disco", "Ricrea il database dai dati iniziali", "Passa da SQLite a MySQL"],
     correct: 2, explanation: "Ogni esecutore ha un database in memoria: Ripristina lo ricrea come all'inizio, così si può sperimentare senza paura." },
   { question: "Quante tabelle ha il database di Suonami?",
-    options: ["5", "12", "8", "20"],
-    correct: 1, explanation: "Sono dodici: genere, artista, solista, gruppo, membro, album, brano, utente, segue, playlist, contiene e ascolta." },
+    options: ["5", "13", "8", "20"],
+    correct: 1, explanation: "Sono tredici: genere, artista, solista, gruppo, membro, album, brano, comprende, utente, segue, playlist, contiene e ascolta." },
 ]);

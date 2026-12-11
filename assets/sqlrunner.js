@@ -12,13 +12,15 @@
         eseguiScript(db, sql)     esegue più istruzioni; risultati, messaggi, errore tradotto
         traduciErrore(msg)        messaggio SQLite -> italiano
         confronta(att, ott, o)    confronto di due risultati ({colonne, righe})
-        verifica(SQL, seed, studente, soluzione)   {ok, motivo}: esegue entrambi su db nuovi
+        verifica(SQL, seed, studente, soluzione)   {ok, motivo}: esegue entrambi su db nuovi (solo test e strumenti)
+        calcolaCheck(SQL, seed, soluzione)         impronta del risultato atteso: la soluzione non viaggia nelle pagine
+        verificaCheck(SQL, seed, studente, check)  {ok, motivo}: confronta lo studente con l'impronta
         schemaDi(db)              tabelle e colonne (PK, FK) per il pannello schema
    2. COMPONENTI (window.UI.*, se c'è React):
-        SqlRunner{db, sql, readOnly, expected, title, maxRows, height, showSchema, id, queryOnly}
+        SqlRunner{db, sql, readOnly, check, title, maxRows, height, showSchema, id, queryOnly}
         SchemaPanel{db}           elenco tabelle e colonne
         MySQLDiff{sqlite, mysql, note}
-        SqlExercise{n, text, db, solution, hints, sql, id}
+        SqlExercise{n, text, db, check, hints, sql, id}
    ========================================================================== */
 (function (radice) {
   'use strict';
@@ -260,6 +262,76 @@
     } finally { dbA.close(); dbS.close(); }
   }
 
+  /* ------------------------------------------------------------ impronte (verifica senza soluzione)
+     Le pagine pubbliche non contengono la query di soluzione ma solo l'impronta del risultato atteso:
+       risultato  {k:'r', c: colonne, n: righe, o: 1 se l'ordine conta, h: hash, s: hash delle righe ordinate (solo se o)}
+       stato      {k:'s', t: {tabella: {c: hash colonne, n: righe, h: hash righe}}, a: hash di viste/indici/trigger}
+     Le impronte si calcolano con scripts/impronte.js a partire da docente/soluzioni.json (non versionata). */
+  function hash(str) { // cyrb53: non e' un segreto, serve solo a non rendere leggibile il risultato
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+
+  function checkRisultato(ris, ordinato) {
+    var righe = ris.righe.map(chiaveRiga), ord = righe.slice();
+    if (!ordinato) { righe.sort(); ord = righe; }
+    var c = { k: 'r', c: ris.colonne.length, n: ris.righe.length, o: ordinato ? 1 : 0, h: hash(righe.join('|')) };
+    if (ordinato) c.s = hash(righe.slice().sort().join('|'));
+    return c;
+  }
+  function checkStato(st) {
+    var t = {};
+    Object.keys(st.tabelle).sort().forEach(function (n) {
+      var x = st.tabelle[n];
+      t[n] = { c: hash(x.colonne), n: x.righe.length, h: hash(x.righe.join('|')) };
+    });
+    return { k: 's', t: t, a: hash(st.altri.join('|')) };
+  }
+
+  function calcolaCheck(SQL, seed, sqlSoluzione, opzioni) {
+    var db = creaDb(SQL, seed, opzioni);
+    try {
+      var rA = eseguiScript(db, sqlSoluzione);
+      if (rA.errore) throw new Error('La soluzione non si esegue: ' + rA.errore.originale);
+      return rA.ultimo ? checkRisultato(rA.ultimo, /\border\s+by\b/i.test(sqlSoluzione)) : checkStato(statoDb(db));
+    } finally { db.close(); }
+  }
+
+  function verificaCheck(SQL, seed, sqlStudente, check, opzioni) {
+    var db = creaDb(SQL, seed, opzioni);
+    try {
+      var rS = eseguiScript(db, sqlStudente);
+      if (rS.errore) return { ok: false, motivo: 'Lo script contiene un errore.', errore: true };
+      if (check.k === 'r') {
+        var u = rS.ultimo;
+        if (!u) return { ok: false, motivo: 'La tua istruzione non produce un risultato da confrontare (serve una SELECT).' };
+        if (u.colonne.length !== check.c) return { ok: false, motivo: 'Il risultato ha ' + etichetta(u.colonne.length, 'colonna', 'colonne') + ', ne servono ' + check.c + '.' };
+        if (u.righe.length !== check.n) return { ok: false, motivo: 'Il risultato ha ' + etichetta(u.righe.length, 'riga', 'righe') + ', ne servono ' + check.n + '.' };
+        var m = checkRisultato(u, !!check.o);
+        if (m.h === check.h) return { ok: true, motivo: '' };
+        return { ok: false, motivo: check.o && m.s === check.s
+          ? 'Le righe sono giuste ma l\'ordine è diverso: controlla ORDER BY.'
+          : 'Il numero di righe è giusto, ma i valori sono diversi.' };
+      }
+      var st = checkStato(statoDb(db)), na = Object.keys(st.t), no = Object.keys(check.t);
+      if (na.join() !== no.join()) return { ok: false, motivo: 'Le tabelle presenti non sono quelle attese (' + (no.join(', ') || 'nessuna') + ').' };
+      if (st.a !== check.a) return { ok: false, motivo: 'Mancano o sono di troppo viste, indici o trigger.' };
+      for (var i = 0; i < na.length; i++) {
+        var A = st.t[na[i]], O = check.t[na[i]];
+        if (A.c !== O.c) return { ok: false, motivo: 'La struttura della tabella «' + na[i] + '» (colonne, tipi, NOT NULL, chiave) è diversa da quella attesa.' };
+        if (A.n !== O.n) return { ok: false, motivo: 'La tabella «' + na[i] + '» contiene ' + etichetta(A.n, 'riga', 'righe') + ', ne servono ' + O.n + '.' };
+        if (A.h !== O.h) return { ok: false, motivo: 'I dati della tabella «' + na[i] + '» sono diversi da quelli attesi.' };
+      }
+      return { ok: true, motivo: '' };
+    } finally { db.close(); }
+  }
+
   /* Tabelle e colonne di un database, per il pannello schema:
      [{ nome, colonne: [{ nome, tipo, pk, fk: 'tabella'|null, notnull }] }] */
   function schemaDi(db) {
@@ -282,7 +354,7 @@
 
   var Nucleo = {
     versioneSqlJs: SQLJS_VERSIONE, caricaMotore: caricaMotore, impostaMotore: impostaMotore, creaDb: creaDb,
-    eseguiScript: eseguiScript, traduciErrore: traduciErrore, confronta: confronta, verifica: verifica,
+    eseguiScript: eseguiScript, traduciErrore: traduciErrore, confronta: confronta, verifica: verifica, calcolaCheck: calcolaCheck, verificaCheck: verificaCheck,
     schemaDi: schemaDi, statoDb: statoDb
   };
   radice.SqlRunnerCore = Nucleo;
@@ -454,7 +526,7 @@
     return h(ElencoSchema, { db: d.db(), versione: d.versione });
   }
 
-  /* SqlRunner: editor + Esegui (Ctrl+Invio) + Ripristina + risultati + confronto con la soluzione. */
+  /* SqlRunner: editor + Esegui (Ctrl+Invio) + Ripristina + risultati + confronto con il risultato atteso (impronta, mai la query). */
   function SqlRunner(p) {
     var maxRows = p.maxRows || 50;
     var d = useDatabase(p.db || 'suonami', { queryOnly: p.queryOnly });
@@ -472,8 +544,8 @@
       var out = eseguiScript(d.db(), testo);
       setRes(out);
       d.cambiato();
-      if (p.expected && !out.errore) {
-        try { setVerdetto(verifica(d.SQL(), p.db || 'suonami', testo, p.expected, { queryOnly: false })); }
+      if (p.check && !out.errore) {
+        try { setVerdetto(verificaCheck(d.SQL(), p.db || 'suonami', testo, p.check, { queryOnly: false })); }
         catch (e) { setVerdetto({ ok: false, motivo: e.message }); }
       } else setVerdetto(null);
     }
@@ -542,8 +614,8 @@
       p.note ? h('div', { className: 'sqlr-diff-n' }, p.note) : null);
   }
 
-  /* SqlExercise{n, text, db, solution, hints[], sql, id}: consegna + suggerimenti + esecutore con
-     confronto + soluzione a scomparsa. */
+  /* SqlExercise{n, text, db, check, hints[], sql, id}: consegna + suggerimenti + esecutore con
+     confronto. La soluzione non e' nella pagina: sta in docente/ (vedi CONVENZIONI.md). */
   function SqlExercise(p) {
     var hints = p.hints || [];
     return h('section', { className: 'sqlr-es', 'aria-label': 'Esercizio' + (p.n ? ' ' + p.n : '') },
@@ -552,11 +624,8 @@
       hints.map(function (t, i) {
         return h('details', { key: i }, h('summary', null, 'Suggerimento ' + (hints.length > 1 ? (i + 1) : '')), h('p', { className: 'hint' }, t));
       }),
-      h(SqlRunner, { db: p.db || 'suonami', sql: p.sql || '', expected: p.solution, id: p.id, maxRows: p.maxRows, showSchema: p.showSchema, title: p.title }),
-      p.solution ? h('details', null,
-        h('summary', null, 'Mostra soluzione'),
-        h('pre', null, p.solution),
-        h('p', { className: 'hint' }, 'La tua query può essere scritta in modo diverso: conta che dia lo stesso risultato.')) : null);
+      h(SqlRunner, { db: p.db || 'suonami', sql: p.sql || '', check: p.check, id: p.id, maxRows: p.maxRows, showSchema: p.showSchema, title: p.title }),
+      p.check ? h('p', { className: 'hint' }, 'Il controllo guarda il risultato: puoi scrivere la query in un altro modo.') : null);
   }
 
   var comp = { SqlRunner: SqlRunner, SchemaPanel: SchemaPanel, MySQLDiff: MySQLDiff, SqlExercise: SqlExercise };

@@ -42,7 +42,7 @@ Pagine HTML autonome, senza build: React, ReactDOM e Babel arrivano da CDN con v
 npm install
 npx playwright install chromium
 node scripts/genera-seed.js       # rigenera assets/db/*.js dai file in sql/
-node --test tests/sql.test.js     # seed, esecutore e tutte le soluzioni degli esercizi
+node --test tests/sql.test.js     # seed, esecutore, impronte; soluzioni di docente/ se presenti
 node tests/verifica.js            # console, scroll, overflow, note, link locali (ogni slide, per hash)
 node ../dbms/scripts/sync-kit.js --check   # il kit è allineato a ../dbms?
 ```
@@ -55,4 +55,4 @@ Per correggere i testi dalle slide aperte in locale: [docs/revisione-locale.md](
 dispensa DBMS: non si modificano qui.
 
 La versione precedente (Vite + React, 46 slide su SQLite) resta nel tag `v1-vite`.
-Le soluzioni delle sfide stanno in `docente/`, una cartella esclusa dal repository.
+Le soluzioni degli esercizi stanno in `docente/`, una cartella esclusa dal repository.

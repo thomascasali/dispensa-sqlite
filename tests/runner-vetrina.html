@@ -64,12 +64,12 @@
         <SqlExercise n={1} id="vetrina-es1" db="suonami"
           text="Elenca il titolo dei brani espliciti, dal più lungo al più corto."
           hints={["La colonna esplicito vale 0 oppure 1.", "Serve un ORDER BY sulla durata, decrescente."]}
-          solution={"SELECT titolo FROM brano WHERE esplicito = 1 ORDER BY durata_sec DESC;"} />
+          check={{"k":"r","c":1,"n":6,"o":1,"h":"1ivcskjcje4","s":"nt31w5eeoq","i":"vetrina-es1"}} />
 
         <h2>6. Esercizio su un'istruzione di modifica</h2>
         <SqlExercise n={2} id="vetrina-es2" db="suonami"
           text="Porta al piano premium l'utente con id 3."
-          solution={"UPDATE utente SET piano = 'premium' WHERE id_utente = 3;"} />
+          check={{"k":"s","t":{"album":{"c":"1urnym8wksv","n":21,"h":"1cgcx6fudk3"},"artista":{"c":"nm90a73k28","n":24,"h":"qxioh5btx2"},"ascolta":{"c":"2drfum9nwil","n":41,"h":"xrxpwphowx"},"brano":{"c":"16orlug52nv","n":42,"h":"19138n5mtca"},"comprende":{"c":"711qjrf5so","n":45,"h":"28a01qmc19q"},"contiene":{"c":"2awgljhq3ft","n":38,"h":"1g9l5zq8jc1"},"genere":{"c":"2e71ffbzvdd","n":14,"h":"11svbt7ig9k"},"gruppo":{"c":"1o3ievc9mt2","n":8,"h":"17j153p31om"},"membro":{"c":"94mgjloa9g","n":14,"h":"m3w4m92m36"},"playlist":{"c":"24uvaw66yd7","n":12,"h":"8pvtyo5wb"},"segue":{"c":"1lsubmbmqyg","n":32,"h":"2f0rmv7qte3"},"solista":{"c":"ud61tyakqz","n":16,"h":"tark83axhy"},"utente":{"c":"6gsg6otf0p","n":25,"h":"1nhi5wltv7g"}},"a":"hbdlxza0f3","i":"vetrina-es2"}} />
 
         <h2>7. Sola lettura (testo e database)</h2>
         <SqlRunner title="sola lettura" db="biblioteca" readOnly queryOnly sql={"SELECT count(*) AS libri FROM libro;"} />

@@ -87,14 +87,7 @@ const slides = [
       <SqlExercise n={1} id="s13-b1" db="biblioteca" showSchema
         text="Al 10 dicembre 2026, elenca i prestiti non ancora restituiti da più di 30 giorni: titolo del libro, cognome della persona, giorni trascorsi (colonne titolo, cognome, giorni), dal più lungo."
         hints={['Un prestito è aperto se data_restituzione IS NULL.', 'julianday(data1) - julianday(data2) dà i giorni tra due date; CAST(... AS INTEGER) toglie i decimali.']}
-        solution={`SELECT l.titolo, pe.cognome,
-       CAST(julianday('2026-12-10') - julianday(p.data_inizio) AS INTEGER) AS giorni
-FROM prestito p
-JOIN libro l ON l.isbn = p.isbn
-JOIN persona pe ON pe.id_persona = p.id_persona
-WHERE p.data_restituzione IS NULL
-  AND julianday('2026-12-10') - julianday(p.data_inizio) > 30
-ORDER BY giorni DESC;`} />
+        check={{"k":"r","c":3,"n":3,"o":1,"h":"k1vpbidlun","s":"92sz6kbmnx","i":"s13-b1"}} />
     ),
     note: ['Tipo di richiesta: join più filtro su una data. Risultato atteso: tre prestiti, il più lungo di 59 giorni (Cronache della Valle Bruna).',
            'Nell\'esame non c\'è una data fissa ma "oggi": in MySQL CURDATE(), in SQLite date(\'now\'). Qui si usa una data scritta per avere sempre lo stesso risultato.'] },
@@ -104,10 +97,7 @@ ORDER BY giorni DESC;`} />
       <SqlExercise n={2} id="s13-b2" db="biblioteca"
         text="Elenca nome e cognome delle persone che non hanno mai avuto un prestito, in ordine di cognome."
         hints={['Il filtro «mai» si scrive con NOT EXISTS su prestito.', 'In alternativa: LEFT JOIN con prestito e condizione IS NULL sulla chiave del prestito.']}
-        solution={`SELECT nome, cognome
-FROM persona pe
-WHERE NOT EXISTS (SELECT 1 FROM prestito p WHERE p.id_persona = pe.id_persona)
-ORDER BY cognome;`} />
+        check={{"k":"r","c":2,"n":12,"o":1,"h":"1ton7pl6v0w","s":"1h4alx9k9l3","i":"s13-b2"}} />
     ),
     note: ['Richiesta "mai": 12 persone su 30 non hanno nessun prestito. È la stessa richiesta delle tracce sui membri che non hanno mai commentato o sugli studenti senza assenze.',
            'Chi usa NOT IN ottiene lo stesso risultato qui, perché id_persona in prestito non è mai NULL. Con colonne che ammettono NULL il NOT IN è pericoloso (modulo S09).'] },
@@ -117,11 +107,7 @@ ORDER BY cognome;`} />
       <SqlExercise n={3} id="s13-b3" db="biblioteca"
         text="Trova il libro con più prestiti (colonne titolo, n_prestiti). Se più libri sono a pari merito, devono comparire tutti."
         hints={['Conta i prestiti per libro con GROUP BY isbn.', 'Il massimo si confronta nel HAVING con una subquery che calcola i conteggi e ne prende il massimo.']}
-        solution={`SELECT l.titolo, COUNT(*) AS n_prestiti
-FROM prestito p
-JOIN libro l ON l.isbn = p.isbn
-GROUP BY l.isbn, l.titolo
-HAVING COUNT(*) = (SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM prestito GROUP BY isbn));`} />
+        check={{"k":"r","c":2,"n":1,"o":0,"h":"119ix0tbn30","i":"s13-b3"}} />
     ),
     note: ['Richiesta "quello con più": con ORDER BY n DESC LIMIT 1 si prende un solo libro anche in caso di parità. La versione con HAVING e MAX tiene tutti i pari merito, ed è quella che il testo suggerisce quando dice "i libri".',
            'Risultato atteso: Algoritmi per tutti, 6 prestiti. Subquery nel FROM e subquery scalare nel HAVING: due tecniche del modulo S09 insieme.'] },
@@ -131,13 +117,7 @@ HAVING COUNT(*) = (SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM prestito GROUP 
       <SqlExercise n={4} id="s13-b4" db="biblioteca"
         text="Elenca gli studenti con almeno 2 prestiti: cognome, nome, classe, numero di prestiti (colonne cognome, nome, classe, n_prestiti). Prima chi ne ha di più, a parità per cognome."
         hints={['Gli studenti sono nella tabella studente, legata a persona dalla stessa chiave.', 'Una soglia su un conteggio va nel HAVING.']}
-        solution={`SELECT pe.cognome, pe.nome, s.classe, COUNT(*) AS n_prestiti
-FROM prestito p
-JOIN persona pe ON pe.id_persona = p.id_persona
-JOIN studente s ON s.id_persona = pe.id_persona
-GROUP BY pe.id_persona, pe.cognome, pe.nome, s.classe
-HAVING COUNT(*) >= 2
-ORDER BY n_prestiti DESC, pe.cognome;`} />
+        check={{"k":"r","c":4,"n":5,"o":1,"h":"1ont52tlo0s","s":"1osr14y27yo","i":"s13-b4"}} />
     ),
     note: ['Richiesta con soglia, come "studenti oltre una soglia di ore di assenza, con cognome, nome e classe". Risultato atteso: cinque studenti, Neri in testa con quattro prestiti.',
            'Errore tipico: scrivere WHERE COUNT(*) >= 2. Il motore risponde con un errore sull\'uso di una funzione di aggregazione: il filtro sul conteggio va nel HAVING.',
@@ -148,13 +128,7 @@ ORDER BY n_prestiti DESC, pe.cognome;`} />
       <SqlExercise n={5} id="s13-b5" db="biblioteca"
         text="Elenca i prestiti restituiti dopo la data prevista: titolo, cognome, giorni di ritardo (colonne titolo, cognome, ritardo). Dal ritardo maggiore, a parità per titolo."
         hints={['Il confronto è tra data_restituzione e data_fine_prevista.', 'I giorni di ritardo sono la differenza tra le due date con julianday.']}
-        solution={`SELECT l.titolo, pe.cognome,
-       CAST(julianday(p.data_restituzione) - julianday(p.data_fine_prevista) AS INTEGER) AS ritardo
-FROM prestito p
-JOIN libro l ON l.isbn = p.isbn
-JOIN persona pe ON pe.id_persona = p.id_persona
-WHERE p.data_restituzione > p.data_fine_prevista
-ORDER BY ritardo DESC, l.titolo;`} />
+        check={{"k":"r","c":3,"n":8,"o":1,"h":"1nzghxn6d04","s":"tsv1h1e2m1","i":"s13-b5"}} />
     ),
     note: ['Otto prestiti in ritardo. Sette ritardi sono di 15 giorni, uno di 8: per questo serve il secondo criterio di ordinamento.',
            'I prestiti ancora aperti hanno data_restituzione NULL: il confronto con NULL non è mai vero, quindi non compaiono. È il comportamento voluto qui, ma va saputo.'] },
@@ -164,12 +138,7 @@ ORDER BY ritardo DESC, l.titolo;`} />
       <SqlExercise n={6} id="s13-b6" db="biblioteca"
         text="Per ogni libro dell'editore 'Casa Editrice Rondine' mostra il titolo e il numero di copie disponibili (colonne titolo, disponibili), anche se sono zero. Ordina per titolo."
         hints={['Serve un LEFT JOIN tra libro e copia.', 'La condizione stato = \'disponibile\' va nell\'ON: nel WHERE farebbe sparire i libri senza copie libere.']}
-        solution={`SELECT l.titolo, COUNT(c.numero) AS disponibili
-FROM libro l
-LEFT JOIN copia c ON c.isbn = l.isbn AND c.stato = 'disponibile'
-WHERE l.editore = 'Casa Editrice Rondine'
-GROUP BY l.isbn, l.titolo
-ORDER BY l.titolo;`} />
+        check={{"k":"r","c":2,"n":4,"o":1,"h":"x3s08cwg60","s":"x3s08cwg60","i":"s13-b6"}} />
     ),
     note: ['È il caso classico del LEFT JOIN con conteggio, come i giochi mai usati della traccia 2023: COUNT(c.numero) conta solo le copie trovate, quindi dà zero dove non ce ne sono.',
            'Risultato atteso: quattro libri, uno ("Il codice della Rondine") con zero copie disponibili. Se la condizione sullo stato stesse nel WHERE, quel libro sparirebbe.'] },
@@ -193,10 +162,7 @@ ORDER BY l.titolo;`} />
       <SqlExercise n={1} id="s13-t1" db="torneo" showSchema
         text="Elenca le partite vinte in casa da 'Kernel Panic': edizione, numero, squadra ospite, punti di casa e punti ospite (colonne edizione, numero, ospite, punti_casa, punti_ospite), in ordine cronologico."
         hints={['Una vittoria in casa significa punti_casa maggiore di punti_ospite.', 'Il filtro sulla squadra riguarda la colonna casa.']}
-        solution={`SELECT edizione, numero, ospite, punti_casa, punti_ospite
-FROM partita
-WHERE casa = 'Kernel Panic' AND punti_casa > punti_ospite
-ORDER BY data_ora;`} />
+        check={{"k":"r","c":5,"n":5,"o":1,"h":"12wnih7nmjd","s":"12wnih7nmjd","i":"s13-t1"}} />
     ),
     note: ['Richiesta analoga alla traccia sul basket: partite vinte in casa da una squadra data per nome. Cinque partite.',
            'Le partite non giocate hanno punti NULL e il confronto non è mai vero: non entrano nel risultato.'] },
@@ -206,17 +172,7 @@ ORDER BY data_ora;`} />
       <SqlExercise n={2} id="s13-t2" db="torneo"
         text="Classifica dell'edizione 3: per ogni squadra partite giocate e vittorie (colonne squadra, giocate, vittorie), dalle vittorie maggiori, a parità per nome. Ogni partita conta per entrambe le squadre."
         hints={['Una CTE con UNION ALL porta le partite in un formato unico: una riga per squadra e per partita, con 1 se vinta.', 'Poi basta GROUP BY squadra con COUNT(*) e SUM.']}
-        solution={`WITH r AS (
-  SELECT casa AS squadra, CASE WHEN punti_casa > punti_ospite THEN 1 ELSE 0 END AS vinta
-  FROM partita WHERE edizione = 3 AND punti_casa IS NOT NULL
-  UNION ALL
-  SELECT ospite, CASE WHEN punti_ospite > punti_casa THEN 1 ELSE 0 END
-  FROM partita WHERE edizione = 3 AND punti_casa IS NOT NULL
-)
-SELECT squadra, COUNT(*) AS giocate, SUM(vinta) AS vittorie
-FROM r
-GROUP BY squadra
-ORDER BY vittorie DESC, squadra;`} />
+        check={{"k":"r","c":3,"n":6,"o":1,"h":"9oxaagy0kr","s":"2b6p7hbg7vt","i":"s13-t2"}} />
     ),
     note: ['Una delle richieste più laboriose: ogni partita appartiene a due squadre, quindi si unisce la vista dalla parte della casa e quella dalla parte dell\'ospite. È la classifica della traccia 2023 sui giochi, in versione sportiva.',
            'Risultato atteso: sei squadre, Kernel Panic prima con tre vittorie su cinque partite.',
@@ -227,10 +183,7 @@ ORDER BY vittorie DESC, squadra;`} />
       <SqlExercise n={3} id="s13-t3" db="torneo"
         text="Per ogni edizione calcola la somma delle quote pagate e mostra solo le edizioni con più di 60 euro (colonne edizione, incasso)."
         hints={['SUM(quota_pagata) con GROUP BY edizione.', 'La soglia è su una somma: HAVING.']}
-        solution={`SELECT edizione, SUM(quota_pagata) AS incasso
-FROM iscrizione
-GROUP BY edizione
-HAVING SUM(quota_pagata) > 60;`} />
+        check={{"k":"r","c":2,"n":2,"o":0,"h":"1xj0ac61n2u","i":"s13-t3"}} />
     ),
     note: ['Risultato atteso: due edizioni, la terza con 66 euro e la quarta con 90. Stessa struttura delle richieste sul budget totale o sul totale per settore delle tracce 2025.',
            'Controllo di verifica: in una query con GROUP BY ogni colonna del SELECT è nel GROUP BY oppure dentro una funzione di aggregazione.'] },
@@ -240,9 +193,7 @@ HAVING SUM(quota_pagata) > 60;`} />
       <SqlExercise n={4} id="s13-t4" db="torneo"
         text="Trova le squadre che non hanno mai giocato una partita in casa (colonna nome)."
         hints={['La squadra non compare mai nella colonna casa di partita.', 'NOT IN con una subquery sulla colonna casa funziona, perché casa non è mai NULL.']}
-        solution={`SELECT nome
-FROM squadra
-WHERE nome NOT IN (SELECT casa FROM partita);`} />
+        check={{"k":"r","c":1,"n":1,"o":0,"h":"qhbxgbusoq","i":"s13-t4"}} />
     ),
     note: ['Un\'altra richiesta "mai". Risultato atteso: Pixel Ribelli, iscritta solo all\'ultima edizione e sempre ospite.',
            'Questa volta il NOT IN è corretto perché casa è NOT NULL nella tabella. Se la colonna ammettesse NULL, un solo NULL nella subquery renderebbe il risultato sempre vuoto.'] },
@@ -252,11 +203,7 @@ WHERE nome NOT IN (SELECT casa FROM partita);`} />
       <SqlExercise n={5} id="s13-t5" db="torneo"
         text="Elenca le partite non ancora giocate: edizione, numero, data e ora, casa, ospite e cognome dell'arbitro (colonne edizione, numero, data_ora, casa, ospite, arbitro), in ordine cronologico."
         hints={['Una partita non giocata ha punti_casa IS NULL.', 'L\'arbitro è una persona: unisci partita a persona con id_arbitro.']}
-        solution={`SELECT p.edizione, p.numero, p.data_ora, p.casa, p.ospite, pe.cognome AS arbitro
-FROM partita p
-JOIN persona pe ON pe.id_persona = p.id_arbitro
-WHERE p.punti_casa IS NULL
-ORDER BY p.data_ora;`} />
+        check={{"k":"r","c":6,"n":2,"o":1,"h":"dgbi9jslig","s":"dgbi9jslig","i":"s13-t5"}} />
     ),
     note: ['Risultato atteso: due partite, entrambe dell\'edizione 4. Si controlla IS NULL, mai = NULL.',
            'Il join passa da arbitro a persona, ma poteva anche partire da arbitro: la tabella arbitro ha solo il livello, i dati anagrafici sono in persona.'] },
@@ -266,11 +213,7 @@ ORDER BY p.data_ora;`} />
       <SqlExercise n={6} id="s13-t6" db="torneo"
         text="Trova le squadre iscritte a tutte le edizioni del torneo (colonna squadra), in ordine alfabetico."
         hints={['Conta le iscrizioni di ogni squadra.', 'Una squadra è iscritta a tutte le edizioni se il suo conteggio è uguale al numero di righe della tabella torneo.']}
-        solution={`SELECT squadra
-FROM iscrizione
-GROUP BY squadra
-HAVING COUNT(*) = (SELECT COUNT(*) FROM torneo)
-ORDER BY squadra;`} />
+        check={{"k":"r","c":1,"n":4,"o":1,"h":"v249llj2gy","s":"v249llj2gy","i":"s13-t6"}} />
     ),
     note: ['La divisione, in versione semplice: confrontare due conteggi. Funziona perché una squadra non può iscriversi due volte alla stessa edizione (la chiave di iscrizione è la coppia).',
            'Risultato atteso: quattro squadre. Nel modulo S09 la stessa idea è risolta con NOT EXISTS annidati, utile quando serve una condizione più complessa.'] },
@@ -292,14 +235,7 @@ ORDER BY squadra;`} />
       <SqlExercise n={1} id="s13-c1" db="carpooling"
         text="Elenca i viaggi aperti da Rimini a Bologna del 20 gennaio 2027: data e ora, cognome dell'autista, marca e modello dell'auto, contributo (colonne data_ora_partenza, cognome, marca, modello, contributo), in ordine di orario."
         hints={['Un viaggio è aperto se la colonna aperto vale 1.', 'La data è dentro un testo con l\'ora: date(data_ora_partenza) restituisce solo la parte della data.', 'Dal viaggio si va all\'automobile con la targa, dall\'automobile all\'autista con id_autista.']}
-        solution={`SELECT v.data_ora_partenza, u.cognome, a.marca, a.modello, v.contributo
-FROM viaggio v
-JOIN automobile a ON a.targa = v.targa
-JOIN utente u ON u.id_utente = a.id_autista
-WHERE v.citta_partenza = 'Rimini' AND v.citta_arrivo = 'Bologna'
-  AND date(v.data_ora_partenza) = '2027-01-20'
-  AND v.aperto = 1
-ORDER BY v.data_ora_partenza;`} />
+        check={{"k":"r","c":5,"n":2,"o":1,"h":"28dxfviwhol","s":"28dxfviwhol","i":"s13-c1"}} />
     ),
     note: ['È la query a) della traccia: tratta, data, solo viaggi aperti, con i dati dell\'auto. Due righe: il viaggio delle 17:00 non compare perché l\'autista ha chiuso le prenotazioni.',
            'L\'autista non ha un collegamento diretto con il viaggio: si passa dall\'automobile. È una conseguenza dell\'ipotesi sullo schema, e all\'esame va scritta.',
@@ -310,14 +246,7 @@ ORDER BY v.data_ora_partenza;`} />
       <SqlExercise n={2} id="s13-c2" db="carpooling"
         text="Per la prenotazione 110 (se accettata) trova i dati per l'email di promemoria: email e nome del passeggero, città di partenza e di arrivo, data e ora, cognome dell'autista, targa (colonne email, nome, partenza, arrivo, data_ora, autista, targa)."
         hints={['La prenotazione ha un codice: WHERE p.codice = 110.', 'La tabella utente compare due volte: per il passeggero e per l\'autista. Servono due alias.']}
-        solution={`SELECT pas.email, pas.nome, v.citta_partenza AS partenza, v.citta_arrivo AS arrivo,
-       v.data_ora_partenza AS data_ora, aut.cognome AS autista, a.targa
-FROM prenotazione p
-JOIN utente pas ON pas.id_utente = p.id_passeggero
-JOIN viaggio v ON v.id_viaggio = p.id_viaggio
-JOIN automobile a ON a.targa = v.targa
-JOIN utente aut ON aut.id_utente = a.id_autista
-WHERE p.codice = 110 AND p.stato = 'accettata';`} />
+        check={{"k":"r","c":7,"n":1,"o":0,"h":"zrj1kfk6zz","i":"s13-c2"}} />
     ),
     note: ['Query b) della traccia: cinque tabelle e la stessa tabella usata due volte con due alias (self-join di ruolo). Una riga di risultato.',
            'Il filtro sullo stato evita di mandare il promemoria per una prenotazione rifiutata. Nel codice web il 110 diventa un parametro della query, come visto nel modulo S12.'] },
@@ -327,16 +256,7 @@ WHERE p.codice = 110 AND p.stato = 'accettata';`} />
       <SqlExercise n={3} id="s13-c3" db="carpooling"
         text="Per il viaggio 1 elenca i passeggeri che lo hanno prenotato e il voto medio dei feedback ricevuti come passeggeri, solo se supera 3: cognome, nome, media arrotondata a due decimali (colonne cognome, nome, media), dalla media più alta."
         hints={['Servono due copie di prenotazione: una per chi ha prenotato il viaggio 1, una per tutto lo storico dello stesso passeggero.', 'I feedback ricevuti da un passeggero hanno destinatario \'passeggero\'.', 'La soglia sulla media va nel HAVING.']}
-        solution={`SELECT u.cognome, u.nome, ROUND(AVG(f.voto), 2) AS media
-FROM prenotazione p
-JOIN utente u ON u.id_utente = p.id_passeggero
-JOIN prenotazione storico ON storico.id_passeggero = p.id_passeggero
-JOIN feedback f ON f.codice_prenotazione = storico.codice
-               AND f.destinatario = 'passeggero'
-WHERE p.id_viaggio = 1
-GROUP BY u.id_utente, u.cognome, u.nome
-HAVING AVG(f.voto) > 3
-ORDER BY media DESC;`} />
+        check={{"k":"r","c":3,"n":1,"o":1,"h":"1e6hlb88iz5","s":"1e6hlb88iz5","i":"s13-c3"}} />
     ),
     note: ['Query c) della traccia. Il viaggio 1 ha quattro prenotazioni; tre passeggeri hanno già ricevuto feedback (Ercolani, Zanotti, Mengozzi), Isolani no.',
            'Risultato atteso: una riga, Ercolani con 4,5. Zanotti e Mengozzi hanno media 3 esatta e restano fuori perché la soglia è "maggiore di 3". Chi non ha feedback non compare: per mostrarlo servirebbe un LEFT JOIN.',
@@ -347,12 +267,7 @@ ORDER BY media DESC;`} />
       <SqlExercise n={4} id="s13-c4" db="carpooling"
         text="Per ogni tratta (città di partenza e di arrivo) conta le prenotazioni accettate (colonne partenza, arrivo, prenotazioni). Prima le tratte più richieste, a parità per partenza e arrivo."
         hints={['Raggruppa su due colonne: GROUP BY citta_partenza, citta_arrivo.', 'Conta solo le righe di prenotazione con stato \'accettata\'.']}
-        solution={`SELECT v.citta_partenza AS partenza, v.citta_arrivo AS arrivo, COUNT(*) AS prenotazioni
-FROM prenotazione p
-JOIN viaggio v ON v.id_viaggio = p.id_viaggio
-WHERE p.stato = 'accettata'
-GROUP BY v.citta_partenza, v.citta_arrivo
-ORDER BY prenotazioni DESC, partenza, arrivo;`} />
+        check={{"k":"r","c":3,"n":5,"o":1,"h":"mm70aktaae","s":"q9tr8coc44","i":"s13-c4"}} />
     ),
     note: ['Un conteggio per gruppo su due colonne, con il filtro sullo stato nel WHERE (è un filtro di riga, non di gruppo). Cinque tratte; in testa Rimini-Bologna con tre prenotazioni.',
            'Un\'ipotesi da dichiarare: ogni prenotazione riserva un solo posto, quindi contare le righe equivale a contare i passeggeri trasportati.'] },
@@ -401,7 +316,7 @@ ORDER BY prenotazioni DESC, partenza, arrivo;`} />
       </div>
     ),
     note: ['Il quiz del modulo riguarda questa lezione. La verifica finale copre tutta la dispensa SQL.',
-           'La raccolta di esercizi ha oltre sessanta richieste per livello e argomento, con soluzione eseguibile sui quattro database.'] },
+           'La raccolta di esercizi ha oltre sessanta richieste per livello e argomento, con controllo del risultato eseguibile sui quattro database.'] },
 
   { sezione: 'Riepilogo', titolo: 'Riepilogo',
     contenuto: () => (

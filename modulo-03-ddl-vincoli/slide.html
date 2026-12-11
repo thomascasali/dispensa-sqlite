@@ -15,6 +15,7 @@
 <script src="../assets/link.js"></script>
 <script src="../assets/deck.js"></script>
 <script src="../assets/db/suonami.js"></script>
+<script src="../assets/db/biblioteca.js"></script>
 <script src="../assets/sqlrunner.js"></script>
 </head>
 <body>
@@ -83,7 +84,7 @@ VALUES ('nuovo_utente', 'nuovo@example.org', '2000-05-01', '2026-11-01', 'gold')
       </div>
     ),
     note: ['CHECK contiene una condizione: se è falsa per la riga, la modifica viene rifiutata. Vale per INSERT e per UPDATE.',
-           'Il piano «gold» non è tra i valori ammessi. Provare anche con una durata negativa: UPDATE brano SET durata_sec = -5 WHERE id_album = 1 AND numero = 1.',
+           'Il piano «gold» non è tra i valori ammessi. Provare anche con una durata negativa: UPDATE brano SET durata_sec = -5 WHERE id_brano = 1.',
            'In SQLite il CHECK è l\'unico modo per limitare i valori di una colonna: non esiste un tipo enumerato.'] },
 
   { sezione: 'CHECK', titolo: 'CHECK ed ENUM in MySQL',
@@ -152,33 +153,38 @@ CREATE TABLE album (
     note: ['In MySQL le chiavi esterne sono sempre attive con InnoDB. Il dettaglio importante è la sintassi: la forma breve REFERENCES scritta sulla colonna viene letta e scartata, quindi in MySQL si scrive sempre FOREIGN KEY in fondo.',
            'Per questo il file suonami-mysql.sql è scritto con FOREIGN KEY e quello per SQLite con REFERENCES sulla colonna.'] },
 
-  { sezione: 'Chiavi composte', titolo: 'Chiave composta e identificatore esterno',
+  { sezione: 'Chiavi composte', titolo: 'Chiave primaria composta',
     contenuto: () => (
-      <SqlRunner id="s03-composta" title="brano(id_album, numero)" db="vuoto" showSchema
+      <SqlRunner id="s03-composta" title="comprende(id_album, id_brano, numero)" db="vuoto" showSchema
         sql={`CREATE TABLE album (id_album INTEGER PRIMARY KEY, titolo TEXT NOT NULL);
-CREATE TABLE brano (
+CREATE TABLE brano (id_brano INTEGER PRIMARY KEY, titolo TEXT NOT NULL);
+CREATE TABLE comprende (
   id_album  INTEGER NOT NULL REFERENCES album(id_album),
+  id_brano  INTEGER NOT NULL REFERENCES brano(id_brano),
   numero    INTEGER NOT NULL CHECK (numero >= 1),
-  titolo    TEXT NOT NULL,
-  PRIMARY KEY (id_album, numero)
+  PRIMARY KEY (id_album, id_brano),
+  UNIQUE (id_album, numero)
 );
-INSERT INTO album VALUES (1, 'Venti contrari'), (2, 'Sabbie mobili');
-INSERT INTO brano VALUES (1, 1, 'Prima traccia'), (2, 1, 'Prima traccia');
-INSERT INTO brano VALUES (1, 1, 'Doppione');`} />
+INSERT INTO album VALUES (1, 'Venti contrari'), (2, 'Il meglio di Lara Vento');
+INSERT INTO brano VALUES (1, 'Controvento'), (2, 'Aquiloni'), (3, 'Bora');
+INSERT INTO comprende VALUES (1, 1, 1), (1, 2, 2), (2, 1, 1);
+INSERT INTO comprende VALUES (1, 1, 3);`} />
     ),
-    note: ['Il brano è identificato dal numero di traccia dentro il suo album: è l\'identificatore esterno del modello E/R. In SQL diventa una chiave primaria con due colonne, di cui una è anche chiave esterna.',
-           'La traccia 1 può esistere in album diversi. Ma una seconda traccia 1 nello stesso album viola la chiave primaria: l\'ultimo INSERT dà errore.',
+    note: ['Un album ha più brani e un brano può stare in più album: nessuna delle due colonne basta da sola, serve la coppia. In SQL diventa una chiave primaria con due colonne, ognuna anche chiave esterna.',
+           'Il brano 1 sta in due album e la traccia 1 esiste in entrambi: va bene. Il brano 1 inserito una seconda volta nell\'album 1 viola la chiave primaria: l\'ultimo INSERT dà errore.',
+           'Il vincolo UNIQUE (id_album, numero) dice che in un album due tracce non hanno lo stesso numero. Provare a inserire (1, 3, 2): il brano 3 non è nell\'album 1, ma la traccia 2 sì.',
            'La chiave composta si scrive in fondo alla tabella con PRIMARY KEY (colonna1, colonna2): non si può scrivere sulle singole colonne.'] },
 
   { sezione: 'Chiavi composte', titolo: 'Chiavi esterne composte',
     contenuto: () => (
-      <SqlRunner id="s03-fkcomposta" title="contiene → brano" db="suonami"
-        sql={`SELECT sql FROM sqlite_master WHERE name = 'contiene';
-INSERT INTO contiene (id_playlist, id_album, numero, posizione, data_aggiunta)
-VALUES (1, 1, 99, 20, '2026-11-02');`} />
+      <SqlRunner id="s03-fkcomposta" title="prestito → copia" db="biblioteca"
+        sql={`SELECT sql FROM sqlite_master WHERE name = 'prestito';
+INSERT INTO prestito (id_persona, isbn, numero, data_inizio, data_fine_prevista)
+VALUES (3, '9788800010375', 99, '2026-11-02', '2026-12-02');`} />
     ),
-    note: ['La tabella contiene riferisce un brano, che ha una chiave composta: la chiave esterna deve essere composta anch’essa e nominare le due colonne nello stesso ordine.',
-           'Il primo risultato mostra il CREATE TABLE vero di contiene, memorizzato in sqlite_master. L\'inserimento che segue cita il brano 99 dell\'album 1, che non esiste: la chiave esterna composta lo rifiuta.'] },
+    note: ['Suonami non ha chiavi esterne composte: serve un caso con una chiave composta da riferire. Nel database della biblioteca una copia è identificata dall\'ISBN del libro e dal suo numero (identificatore esterno), e un prestito riferisce una copia.',
+           'La chiave esterna deve essere composta anch\'essa e nominare le due colonne nello stesso ordine della chiave che riferisce.',
+           'Il primo risultato mostra il CREATE TABLE vero di prestito, memorizzato in sqlite_master. L\'inserimento che segue cita la copia 99 del libro 9788800010375, che non esiste: la chiave esterna composta lo rifiuta.'] },
 
   { sezione: 'Azioni referenziali', titolo: 'Che cosa succede alle righe collegate',
     contenuto: () => (
@@ -347,11 +353,10 @@ ALTER TABLE playlist
       <div className="stack">
         <Table head={['Livello', 'Tabelle', 'Da cosa dipendono']} rows={[
           ['1', 'genere, artista, utente', 'da nessuna altra tabella'],
-          ['2', 'solista, gruppo, album, segue, playlist', 'dal livello 1'],
-          ['3', 'membro, brano', 'dal livello 2 (e da genere)'],
-          ['4', 'contiene, ascolta', 'dal livello 3'],
+          ['2', 'solista, gruppo, album, brano, segue, playlist', 'dal livello 1'],
+          ['3', 'membro, comprende, contiene, ascolta', 'dal livello 2'],
         ]} />
-        <p>Si <b>creano</b> le tabelle dal livello 1 al livello 4 e si <b>cancellano</b> in ordine inverso: prima le tabelle che dipendono, poi quelle da cui dipendono.</p>
+        <p>Si <b>creano</b> le tabelle dal livello 1 al livello 3 e si <b>cancellano</b> in ordine inverso: prima le tabelle che dipendono, poi quelle da cui dipendono.</p>
       </div>
     ),
     note: ['Una tabella con chiave esterna può essere creata solo dopo quella che riferisce. Lo script di Suonami segue proprio questo ordine.',
@@ -407,16 +412,7 @@ WHERE data_iscrizione >= '2026-01-01';`}
         text="Scrivi il DDL di GENERE(nome, descrizione, genere_padre → GENERE) e ARTISTA(id_artista, nome_arte, paese). Il nome d'arte è obbligatorio e unico; il paese è obbligatorio, di due lettere, e vale 'IT' se non indicato; il genere padre, se c'è, deve esistere."
         hints={['genere ha una chiave esterna verso sé stessa: REFERENCES genere(nome).', 'Il paese ha DEFAULT, NOT NULL e CHECK (length(paese) = 2).']}
         db="vuoto"
-        solution={`CREATE TABLE genere (
-  nome          TEXT PRIMARY KEY,
-  descrizione   TEXT,
-  genere_padre  TEXT REFERENCES genere(nome) ON DELETE SET NULL ON UPDATE CASCADE
-);
-CREATE TABLE artista (
-  id_artista  INTEGER PRIMARY KEY,
-  nome_arte   TEXT NOT NULL UNIQUE,
-  paese       TEXT NOT NULL DEFAULT 'IT' CHECK (length(paese) = 2)
-);`} />
+        check={{"k":"s","t":{"artista":{"c":"nm90a73k28","n":0,"h":"wvjl67o803"},"genere":{"c":"2e71ffbzvdd","n":0,"h":"wvjl67o803"}},"a":"wvjl67o803","i":"s03-es1"}} />
     ),
     note: 'Si verifica la struttura (colonne, tipi, NOT NULL, chiave primaria). I vincoli UNIQUE, CHECK e le chiavi esterne si controllano con le prove di violazione: dopo aver creato le tabelle, provare un INSERT che li viola.' },
 
@@ -432,62 +428,22 @@ CREATE TABLE artista (
 );
 -- scrivi qui solista, gruppo e membro`}
         db="vuoto"
-        solution={`CREATE TABLE artista (
-  id_artista  INTEGER PRIMARY KEY,
-  nome_arte   TEXT NOT NULL UNIQUE,
-  paese       TEXT NOT NULL DEFAULT 'IT'
-);
-CREATE TABLE solista (
-  id_artista    INTEGER PRIMARY KEY REFERENCES artista(id_artista) ON DELETE CASCADE,
-  nome          TEXT NOT NULL,
-  cognome       TEXT NOT NULL,
-  data_nascita  TEXT
-);
-CREATE TABLE gruppo (
-  id_artista       INTEGER PRIMARY KEY REFERENCES artista(id_artista) ON DELETE CASCADE,
-  anno_formazione  INTEGER NOT NULL
-);
-CREATE TABLE membro (
-  id_solista  INTEGER NOT NULL REFERENCES solista(id_artista) ON DELETE CASCADE,
-  id_gruppo   INTEGER NOT NULL REFERENCES gruppo(id_artista) ON DELETE CASCADE,
-  dal         INTEGER NOT NULL,
-  al          INTEGER,
-  ruolo       TEXT NOT NULL,
-  PRIMARY KEY (id_solista, id_gruppo),
-  CHECK (al IS NULL OR al >= dal)
-);`} />
+        check={{"k":"s","t":{"artista":{"c":"nm90a73k28","n":0,"h":"wvjl67o803"},"gruppo":{"c":"1o3ievc9mt2","n":0,"h":"wvjl67o803"},"membro":{"c":"94mgjloa9g","n":0,"h":"wvjl67o803"},"solista":{"c":"ud61tyakqz","n":0,"h":"wvjl67o803"}},"a":"wvjl67o803","i":"s03-es2"}} />
     ),
     note: 'La generalizzazione è stata tradotta con tre tabelle: la chiave primaria delle figlie è anche chiave esterna verso il padre. Il CHECK su al e dal realizza la regola RV3.' },
 
-  { sezione: 'Esercizi', titolo: 'Esercizio 3: album e brano',
+  { sezione: 'Esercizi', titolo: 'Esercizio 3: album, brano e comprende',
     contenuto: () => (
       <SqlExercise n={3} id="s03-es3" maxRows={5}
-        text="ALBUM(id_album, titolo, anno, tipo, id_artista → ARTISTA): il tipo è album, EP o singolo e vale 'album' se non indicato. BRANO(id_album → ALBUM, numero, titolo, durata_sec, esplicito, genere → GENERE): chiave (id_album, numero), numero almeno 1, durata positiva, esplicito 0 o 1 con default 0."
-        hints={['Il tipo usa CHECK (tipo IN (\'album\', \'EP\', \'singolo\')).', 'La chiave primaria di brano si scrive in fondo: PRIMARY KEY (id_album, numero).']}
+        text="ALBUM(id_album, titolo, anno, tipo, id_artista → ARTISTA): il tipo è album, EP o singolo e vale 'album' se non indicato. BRANO(id_brano, titolo, durata_sec, esplicito, genere → GENERE): durata positiva, esplicito 0 o 1 con default 0. COMPRENDE(id_album → ALBUM, id_brano → BRANO, numero): chiave (id_album, id_brano), numero almeno 1, in un album due tracce non hanno lo stesso numero."
+        hints={['Il tipo usa CHECK (tipo IN (\'album\', \'EP\', \'singolo\')).', 'La chiave primaria di comprende si scrive in fondo: PRIMARY KEY (id_album, id_brano). Per i numeri di traccia serve anche un UNIQUE.']}
         sql={`CREATE TABLE genere (nome TEXT PRIMARY KEY);
 CREATE TABLE artista (id_artista INTEGER PRIMARY KEY);
 -- scrivi qui album e brano`}
         db="vuoto"
-        solution={`CREATE TABLE genere (nome TEXT PRIMARY KEY);
-CREATE TABLE artista (id_artista INTEGER PRIMARY KEY);
-CREATE TABLE album (
-  id_album    INTEGER PRIMARY KEY,
-  titolo      TEXT NOT NULL,
-  anno        INTEGER NOT NULL CHECK (anno BETWEEN 1950 AND 2100),
-  tipo        TEXT NOT NULL DEFAULT 'album' CHECK (tipo IN ('album', 'EP', 'singolo')),
-  id_artista  INTEGER NOT NULL REFERENCES artista(id_artista) ON DELETE RESTRICT
-);
-CREATE TABLE brano (
-  id_album    INTEGER NOT NULL REFERENCES album(id_album) ON DELETE CASCADE,
-  numero      INTEGER NOT NULL CHECK (numero >= 1),
-  titolo      TEXT NOT NULL,
-  durata_sec  INTEGER NOT NULL CHECK (durata_sec > 0),
-  esplicito   INTEGER NOT NULL DEFAULT 0 CHECK (esplicito IN (0, 1)),
-  genere      TEXT NOT NULL REFERENCES genere(nome) ON UPDATE CASCADE,
-  PRIMARY KEY (id_album, numero)
-);`} />
+        check={{"k":"s","t":{"album":{"c":"1urnym8wksv","n":0,"h":"wvjl67o803"},"artista":{"c":"1uectujk2v1","n":0,"h":"wvjl67o803"},"brano":{"c":"16orlug52nv","n":0,"h":"wvjl67o803"},"comprende":{"c":"711qjrf5so","n":0,"h":"wvjl67o803"},"genere":{"c":"1l2mvkvjhp","n":0,"h":"wvjl67o803"}},"a":"wvjl67o803","i":"s03-es3"}} />
     ),
-    note: 'Qui compare l\'identificatore esterno: la chiave di brano è composta e una parte è anche chiave esterna verso album. L\'azione di cancellazione sugli album è RESTRICT, quella sui brani è CASCADE, come in Suonami.' },
+    note: 'BRANO ha un identificatore interno; COMPRENDE è la relazione N:N tra album e brano e porta il numero di traccia. La chiave è composta e le due colonne sono anche chiavi esterne. L\'azione di cancellazione sugli album è RESTRICT (dall\'artista), quella su comprende è CASCADE, come in Suonami. Il minimo (1,N) di album e brano non si esprime con un vincolo di tabella: servirebbe un trigger.' },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 4: utente, segue, playlist',
     contenuto: () => (
@@ -495,77 +451,23 @@ CREATE TABLE brano (
         text="UTENTE(id_utente, username, email, data_nascita, data_iscrizione, piano): username ed email obbligatori e unici, piano free, premium o studenti (default free). SEGUE(id_seguace → UTENTE, id_seguito → UTENTE, dal): chiave composta, nessuno segue sé stesso. PLAYLIST(id_playlist, nome, pubblica 0/1 default 1, data_creazione, id_utente → UTENTE): nome unico per utente."
         hints={['SEGUE ha due chiavi esterne verso la stessa tabella.', 'In PLAYLIST il vincolo UNIQUE riguarda due colonne: UNIQUE (id_utente, nome).']}
         db="vuoto"
-        solution={`CREATE TABLE utente (
-  id_utente        INTEGER PRIMARY KEY,
-  username         TEXT NOT NULL UNIQUE,
-  email            TEXT NOT NULL UNIQUE,
-  data_nascita     TEXT NOT NULL,
-  data_iscrizione  TEXT NOT NULL,
-  piano            TEXT NOT NULL DEFAULT 'free' CHECK (piano IN ('free', 'premium', 'studenti'))
-);
-CREATE TABLE segue (
-  id_seguace  INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
-  id_seguito  INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
-  dal         TEXT NOT NULL,
-  PRIMARY KEY (id_seguace, id_seguito),
-  CHECK (id_seguace <> id_seguito)
-);
-CREATE TABLE playlist (
-  id_playlist     INTEGER PRIMARY KEY,
-  nome            TEXT NOT NULL,
-  pubblica        INTEGER NOT NULL DEFAULT 1 CHECK (pubblica IN (0, 1)),
-  data_creazione  TEXT NOT NULL,
-  id_utente       INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
-  UNIQUE (id_utente, nome)
-);`} />
+        check={{"k":"s","t":{"playlist":{"c":"24uvaw66yd7","n":0,"h":"wvjl67o803"},"segue":{"c":"1lsubmbmqyg","n":0,"h":"wvjl67o803"},"utente":{"c":"6gsg6otf0p","n":0,"h":"wvjl67o803"}},"a":"wvjl67o803","i":"s03-es4"}} />
     ),
     note: 'Esercizio più lungo: tre tabelle, una relazione ricorsiva N:N e due vincoli di unicità. Conviene procedere una tabella alla volta, eseguendo dopo ognuna.' },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 5: contiene e ascolta',
     contenuto: () => (
       <SqlExercise n={5} id="s03-es5" maxRows={5}
-        text="CONTIENE(id_playlist → PLAYLIST, (id_album, numero) → BRANO, posizione, data_aggiunta): chiave (id_playlist, id_album, numero), posizione almeno 1 e unica nella playlist. ASCOLTA(id_utente → UTENTE, (id_album, numero) → BRANO, n_ascolti, ultimo_ascolto, mi_piace): chiave (id_utente, id_album, numero), n_ascolti almeno 1 con default 1, mi_piace 0 o 1 con default 0."
-        hints={['La chiave esterna verso brano è composta: FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero).', 'Le tabelle da cui dipendono sono già scritte in versione ridotta.']}
+        text="CONTIENE(id_playlist → PLAYLIST, id_brano → BRANO, posizione, data_aggiunta): chiave (id_playlist, id_brano), posizione almeno 1 e unica nella playlist. ASCOLTA(id_utente → UTENTE, id_brano → BRANO, n_ascolti, ultimo_ascolto, mi_piace): chiave (id_utente, id_brano), n_ascolti almeno 1 con default 1, mi_piace 0 o 1 con default 0."
+        hints={['Le due chiavi esterne si scrivono sulle colonne, con REFERENCES e ON DELETE CASCADE.', 'Le tabelle da cui dipendono sono già scritte in versione ridotta.']}
         sql={`CREATE TABLE utente (id_utente INTEGER PRIMARY KEY);
 CREATE TABLE playlist (id_playlist INTEGER PRIMARY KEY);
-CREATE TABLE album (id_album INTEGER PRIMARY KEY);
-CREATE TABLE brano (
-  id_album INTEGER NOT NULL REFERENCES album(id_album),
-  numero   INTEGER NOT NULL,
-  PRIMARY KEY (id_album, numero)
-);
+CREATE TABLE brano (id_brano INTEGER PRIMARY KEY);
 -- scrivi qui contiene e ascolta`}
         db="vuoto"
-        solution={`CREATE TABLE utente (id_utente INTEGER PRIMARY KEY);
-CREATE TABLE playlist (id_playlist INTEGER PRIMARY KEY);
-CREATE TABLE album (id_album INTEGER PRIMARY KEY);
-CREATE TABLE brano (
-  id_album INTEGER NOT NULL REFERENCES album(id_album),
-  numero   INTEGER NOT NULL,
-  PRIMARY KEY (id_album, numero)
-);
-CREATE TABLE contiene (
-  id_playlist    INTEGER NOT NULL REFERENCES playlist(id_playlist) ON DELETE CASCADE,
-  id_album       INTEGER NOT NULL,
-  numero         INTEGER NOT NULL,
-  posizione      INTEGER NOT NULL CHECK (posizione >= 1),
-  data_aggiunta  TEXT NOT NULL,
-  PRIMARY KEY (id_playlist, id_album, numero),
-  UNIQUE (id_playlist, posizione),
-  FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero) ON DELETE CASCADE
-);
-CREATE TABLE ascolta (
-  id_utente       INTEGER NOT NULL REFERENCES utente(id_utente) ON DELETE CASCADE,
-  id_album        INTEGER NOT NULL,
-  numero          INTEGER NOT NULL,
-  n_ascolti       INTEGER NOT NULL DEFAULT 1 CHECK (n_ascolti >= 1),
-  ultimo_ascolto  TEXT NOT NULL,
-  mi_piace        INTEGER NOT NULL DEFAULT 0 CHECK (mi_piace IN (0, 1)),
-  PRIMARY KEY (id_utente, id_album, numero),
-  FOREIGN KEY (id_album, numero) REFERENCES brano(id_album, numero) ON DELETE CASCADE
-);`} />
+        check={{"k":"s","t":{"ascolta":{"c":"2drfum9nwil","n":0,"h":"wvjl67o803"},"brano":{"c":"bfu3kfxvjr","n":0,"h":"wvjl67o803"},"contiene":{"c":"2awgljhq3ft","n":0,"h":"wvjl67o803"},"playlist":{"c":"1l308acga3n","n":0,"h":"wvjl67o803"},"utente":{"c":"1g836e12745","n":0,"h":"wvjl67o803"}},"a":"wvjl67o803","i":"s03-es5"}} />
     ),
-    note: 'Le due relazioni N:N con attributi diventano tabelle con chiave composta e chiave esterna composta verso brano. Le tabelle di partenza sono ridotte per non allungare l\'esercizio: il DDL completo è nel file suonami-sqlite.sql.' },
+    note: 'Le due relazioni N:N con attributi diventano tabelle con chiave composta dalle due chiavi esterne. Le tabelle di partenza sono ridotte per non allungare l\'esercizio: il DDL completo è nel file suonami-sqlite.sql.' },
 
   { sezione: 'Esercizi', titolo: 'Esercizio 6: Verificare con sqlite_master',
     contenuto: () => (
@@ -573,9 +475,9 @@ CREATE TABLE ascolta (
         text="Con il catalogo controlla il lavoro: elenca nome e tabella degli indici creati a mano in Suonami, cioè quelli il cui nome comincia per idx_, in ordine di nome."
         hints={['Gli indici si trovano in sqlite_master con type = \'index\'.', 'La colonna tbl_name dice a quale tabella appartiene l\'indice.', 'Per il nome si usa LIKE \'idx_%\'.']}
         db="suonami"
-        solution={`SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name;`} />
+        check={{"k":"r","c":2,"n":4,"o":1,"h":"878w78omii","s":"878w78omii","i":"s03-es6"}} />
     ),
-    note: 'Gli indici creati a mano sono tre: idx_album_artista, idx_ascolta_brano e idx_brano_genere. Quelli automatici dei vincoli UNIQUE e delle chiavi primarie hanno nomi che cominciano con sqlite_autoindex. Il LIKE si approfondisce nella lezione sulle interrogazioni.' },
+    note: 'Gli indici creati a mano sono quattro: idx_album_artista, idx_ascolta_brano, idx_brano_genere e idx_comprende_brano. Quelli automatici dei vincoli UNIQUE e delle chiavi primarie hanno nomi che cominciano con sqlite_autoindex. Il LIKE si approfondisce nella lezione sulle interrogazioni.' },
 
   { sezione: 'Riepilogo', titolo: 'Riepilogo e prossimi passi',
     contenuto: () => (

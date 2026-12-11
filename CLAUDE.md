@@ -13,17 +13,19 @@ Piano e decisioni: `../docs/PIANO.md` (§D), `../docs/DECISIONI.md`. Specifiche:
 - Nuova lezione: copiare `modello/slide.html` in `modulo-NN-slug/slide.html`. Ordine degli script: `link.js`,
   `deck.js`, `er.js`/`caso.js` (solo se servono), `db/<nome>.js` dei database usati, poi `sqlrunner.js`.
 - Tutto l'SQL delle slide è eseguibile (`SqlRunner`, `SqlExercise`); `Code` solo per comandi di shell.
-  Le differenze di dialetto si mostrano solo con `MySQLDiff`. Ogni esercizio ha la sua `solution`, tra apici o
-  backtick senza `${...}` (la legge `tests/sql.test.js`).
+  Le differenze di dialetto si mostrano solo con `MySQLDiff`. Ogni esercizio ha il suo `check`: l'impronta del
+  risultato atteso, mai la query. Le soluzioni stanno in `docente/soluzioni.json` (non versionata); `node scripts/impronte.js`
+  ricalcola i `check` delle pagine da quel file.
 - Ogni slide ha le note per chi parla. Nessun riferimento cronologico nei testi ("oggi", "la scorsa lezione").
-- Italiano, testi con `kb:testi-umani`. Nessuna soluzione delle sfide in slide, note o pagine pubbliche: stanno
-  in `docente/` (non versionata).
+- Italiano, testi con `kb:testi-umani`. Nessuna soluzione (di sfide o esercizi) in slide, note, pagine pubbliche o
+  codice servito (`assets/*.js` compresi): stanno in `docente/` (non versionata), come in `../dbms`.
 - Contrasto: solo token di `style.css`. Nessun secret nel repo. Commit, push e deploy li decide la sessione principale.
 
 ## Verifica
 
 ```
-node --test tests/sql.test.js           seed, esecutore e tutte le soluzioni degli esercizi
+node --test tests/sql.test.js           seed, esecutore, impronte; le soluzioni di docente/ se presenti (altrimenti avviso)
+node scripts/impronte.js [--check]      ricalcola (o verifica) i check delle pagine da docente/soluzioni.json
 node tests/verifica.js [filtro...]      0 errori richiesti (console, scroll a 1366x768 e 1920x1080,
                                         overflow a 390x844, slide senza note); i link mancanti sono avvisi
 ```
